@@ -127,6 +127,37 @@ if (!class_exists('MPTBM_API_Documentation')) {
                                         </div>
                                         <button type="submit" class="button button-primary"><i class="fas fa-plus" aria-hidden="true"></i> <?php esc_html_e('Generate API Key', 'ecab-taxi-booking-manager'); ?></button>
                                     </form>
+                                    <div id="mptbm-generated-key-panel" class="mptbm-apidocs-key-reveal" role="status" aria-live="polite" hidden>
+                                        <div class="mptbm-apidocs-key-reveal-header">
+                                            <strong><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?php esc_html_e('Save your API credentials now', 'ecab-taxi-booking-manager'); ?></strong>
+                                            <button type="button" class="mptbm-apidocs-key-reveal-close" id="mptbm-dismiss-generated-key" aria-label="<?php esc_attr_e('Dismiss', 'ecab-taxi-booking-manager'); ?>">&times;</button>
+                                        </div>
+                                        <p class="mptbm-apidocs-key-reveal-note"><?php esc_html_e('For security, the Secret Key is shown only once and cannot be retrieved later.', 'ecab-taxi-booking-manager'); ?></p>
+                                        <div class="mptbm-apidocs-key-reveal-rows">
+                                            <div class="mptbm-apidocs-key-reveal-row">
+                                                <span class="mptbm-apidocs-key-reveal-label"><?php esc_html_e('Name', 'ecab-taxi-booking-manager'); ?></span>
+                                                <span id="mptbm-generated-key-name" class="mptbm-apidocs-key-reveal-value"></span>
+                                            </div>
+                                            <div class="mptbm-apidocs-key-reveal-row">
+                                                <span class="mptbm-apidocs-key-reveal-label"><?php esc_html_e('API Key', 'ecab-taxi-booking-manager'); ?></span>
+                                                <div class="mptbm-apidocs-key-reveal-code-wrap">
+                                                    <code id="mptbm-generated-api-key"></code>
+                                                    <button type="button" class="mptbm-apidocs-copy" data-copy-target="mptbm-generated-api-key" aria-label="<?php esc_attr_e('Copy API Key', 'ecab-taxi-booking-manager'); ?>">
+                                                        <i class="far fa-copy" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="mptbm-apidocs-key-reveal-row">
+                                                <span class="mptbm-apidocs-key-reveal-label"><?php esc_html_e('Secret Key', 'ecab-taxi-booking-manager'); ?></span>
+                                                <div class="mptbm-apidocs-key-reveal-code-wrap">
+                                                    <code id="mptbm-generated-api-secret"></code>
+                                                    <button type="button" class="mptbm-apidocs-copy" data-copy-target="mptbm-generated-api-secret" aria-label="<?php esc_attr_e('Copy Secret Key', 'ecab-taxi-booking-manager'); ?>">
+                                                        <i class="far fa-copy" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div class="mptbm-apidocs-card mptbm-apidocs-keys-list">
@@ -585,7 +616,8 @@ Content-Type: application/json
         // AJAX Handlers
         public function ajax_generate_api_key() {
             // Verify nonce first
-            if (!wp_verify_nonce($_POST['nonce'], 'mptbm_api_nonce')) {
+            $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
+            if (!wp_verify_nonce($nonce, 'mptbm_api_nonce')) {
                 wp_send_json_error('Security check failed');
             }
             
@@ -599,7 +631,7 @@ Content-Type: application/json
                 wp_send_json_error('API key name is required');
             }
             
-            $name = sanitize_text_field($_POST['name']);
+            $name = sanitize_text_field(wp_unslash($_POST['name']));
             if (strlen($name) > 200) {
                 wp_send_json_error('API key name is too long (max 200 characters)');
             }
