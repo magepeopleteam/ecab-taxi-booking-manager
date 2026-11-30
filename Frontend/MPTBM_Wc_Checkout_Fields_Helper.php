@@ -615,7 +615,8 @@
 							
 							foreach ($checkout_file_fields as $key => $field) {
 								
-								$image_url = isset($_POST[$key . '_url']) ? esc_url_raw($_POST[$key . '_url']) : '';
+								// Only a file this site's uploader produced; the hidden input could carry any link.
+								$image_url = isset($_POST[$key . '_url']) ? MPTBM_Function::uploaded_file_url(wp_unslash($_POST[$key . '_url'])) : '';
 								
 								
 								if ($image_url) {

@@ -1819,6 +1819,10 @@ if (!class_exists('MPTBM_Woocommerce')) {
 				if ($type === 'checkbox') {
 					$value = isset($_POST[$key]) ? array_map('sanitize_text_field', (array)$_POST[$key]) : array();
 					update_post_meta($order_id, $key, $value);
+				} elseif ($type === 'file') {
+					// Only a file this site's uploader produced; the hidden input could carry any link.
+					$value = isset($_POST[$key]) ? MPTBM_Function::uploaded_file_url(wp_unslash($_POST[$key])) : '';
+					update_post_meta($order_id, $key, $value);
 				} else {
 					$value = isset($_POST[$key]) ? sanitize_text_field($_POST[$key]) : '';
 					update_post_meta($order_id, $key, $value);
@@ -1864,9 +1868,7 @@ if (!class_exists('MPTBM_Woocommerce')) {
 						continue;
 					}
 					if ($type === 'file') {
-						$file_url = esc_url((string) $value);
-						$file_name = basename($file_url);
-						$entries[$key] = array('label' => $label, 'value' => '<a href="' . $file_url . '" target="_blank" rel="noopener">' . esc_html($file_name) . '</a>');
+						$entries[$key] = array('label' => $label, 'value' => MPTBM_Function::file_link_html($value));
 					} elseif (is_array($value)) {
 						$entries[$key] = array('label' => $label, 'value' => implode(', ', array_map('esc_html', $value)));
 					} else {
@@ -1952,9 +1954,7 @@ if (!class_exists('MPTBM_Woocommerce')) {
 				$value = get_post_meta($order->get_id(), $key, true);
 				if ($value !== '' && $value !== null) {
 					if ($type === 'file') {
-						$file_url = esc_url((string)$value);
-						$file_name = basename((string)$file_url);
-						$custom_fields[$key] = array('label' => $label, 'value' => '<a href="' . $file_url . '" target="_blank" rel="noopener">' . esc_html($file_name) . '</a>');
+						$custom_fields[$key] = array('label' => $label, 'value' => MPTBM_Function::file_link_html($value));
 					} else if (is_array($value)) {
 						$value = implode(', ', array_map(function($v){ return esc_html((string)$v); }, $value));
 						$custom_fields[$key] = array('label' => $label, 'value' => $value);
@@ -2018,9 +2018,7 @@ if (!class_exists('MPTBM_Woocommerce')) {
 				$value = get_post_meta($order->get_id(), $key, true);
 				if ($value !== '' && $value !== null) {
 					if ($type === 'file') {
-						$file_url = esc_url((string)$value);
-						$file_name = basename((string)$file_url);
-						$custom_fields[$key] = array('label' => $label, 'value' => '<a href="' . $file_url . '" target="_blank" rel="noopener">' . esc_html($file_name) . '</a>');
+						$custom_fields[$key] = array('label' => $label, 'value' => MPTBM_Function::file_link_html($value));
 					} else if (is_array($value)) {
 						$value = implode(', ', array_map(function($v){ return esc_html((string)$v); }, $value));
 						$custom_fields[$key] = array('label' => $label, 'value' => $value);
@@ -2138,6 +2136,8 @@ if (!class_exists('MPTBM_Woocommerce')) {
 			}
 
 			set_transient($rate_key, $upload_count + 1, 10 * MINUTE_IN_SECONDS);
+			// The order only accepts file URLs this uploader produced (MPTBM_Function::uploaded_file_url()).
+			MPTBM_Function::remember_uploaded_file_url($upload['url']);
 			wp_send_json_success(array(
 				'url'  => esc_url_raw($upload['url']),
 				'name' => sanitize_file_name(basename($upload['file'])),

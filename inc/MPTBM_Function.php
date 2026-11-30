@@ -192,6 +192,132 @@ if (!class_exists('MPTBM_Function')) {
 			return trim(str_replace(array('<', '>'), '', sanitize_textarea_field((string) $value)));
 		}
 
+		/** Lifetime of the record that a URL came from this site's checkout uploader. */
+		const UPLOAD_URL_RECORD_TTL = 2 * DAY_IN_SECONDS;
+
+		/**
+		 * Remember a URL the checkout uploader (mptbm_file_upload) just returned, so a site whose
+		 * uploads are rewritten to a CDN / offload bucket still accepts it on the order.
+		 */
+		public static function remember_uploaded_file_url($url): void
+		{
+			$url = is_string($url) ? esc_url_raw(trim($url), array('http', 'https')) : '';
+			if ($url !== '') {
+				set_transient('mptbm_upl_' . md5($url), 1, self::UPLOAD_URL_RECORD_TTL);
+			}
+		}
+
+		/**
+		 * A checkout "file" field value, only when it is a file this site's uploader produced: inside
+		 * the uploads folder, or a URL the uploader returned in the last two days. The field is a
+		 * hidden input the browser fills in, so it used to accept any http(s) link, which the order
+		 * screen and the emails then showed staff as the customer's uploaded document.
+		 *
+		 * @param mixed $value Posted or stored value.
+		 * @return string The URL, or '' when it is not one of this site's uploads.
+		 */
+		public static function uploaded_file_url($value): string
+		{
+			if (is_array($value)) {
+				$value = isset($value['url']) ? $value['url'] : reset($value);
+			}
+			$url = is_string($value) ? esc_url_raw(trim($value), array('http', 'https')) : '';
+			if ($url === '' || strpbrk($url, '?#') !== false || false !== strpos((string) wp_parse_url($url, PHP_URL_PATH), '..')) {
+				return '';
+			}
+			$uploads = wp_upload_dir(null, false);
+			$base    = isset($uploads['baseurl']) ? (string) $uploads['baseurl'] : '';
+			$strip   = static function ($link) {
+				return (string) preg_replace('#^https?://#i', '', untrailingslashit((string) $link));
+			};
+			$inside  = $base !== '' && 0 === stripos($strip($url), $strip($base) . '/');
+			$allowed = $inside || (bool) get_transient('mptbm_upl_' . md5($url));
+			/**
+			 * Whether a checkout file URL is accepted as one of this site's uploads.
+			 *
+			 * @param bool   $allowed Default decision.
+			 * @param string $url     The URL.
+			 */
+			return apply_filters('mptbm_checkout_file_url_allowed', $allowed, $url) ? $url : '';
+		}
+
+		/**
+		 * HTML for a checkout file value: a link when it is one of this site's uploads, otherwise the
+		 * stored text (orders saved before the check keep showing what the customer sent, not as a link).
+		 */
+		public static function file_link_html($value): string
+		{
+			$url = self::uploaded_file_url($value);
+			if ($url !== '') {
+				return '<a href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(wp_basename((string) wp_parse_url($url, PHP_URL_PATH))) . '</a>';
+			}
+			if (is_array($value)) {
+				$value = isset($value['url']) ? $value['url'] : reset($value);
+			}
+			return esc_html(self::plain_text($value));
+		}
+
+		/**
+		 * Airport areas from the "Airport Locations" setting: one per line, "latitude, longitude" with
+		 * an optional radius in km (default 3), e.g. "Heathrow | 51.4700, -0.4543 | 4".
+		 *
+		 * @return array<int,array{lat:float,lng:float,km:float}>
+		 */
+		public static function airport_zones(): array
+		{
+			$raw   = (string) MP_Global_Function::get_settings('mptbm_general_settings', 'mptbm_airport_zones', '');
+			$zones = array();
+			foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
+				if (!preg_match('/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)(?:\s*[,|]\s*(\d+(?:\.\d+)?))?/', $line, $m)) {
+					continue;
+				}
+				$lat = (float) $m[1];
+				$lng = (float) $m[2];
+				$km  = isset($m[3]) && $m[3] !== '' ? (float) $m[3] : 3.0;
+				if (abs($lat) <= 90 && abs($lng) <= 180 && $km > 0) {
+					$zones[] = array('lat' => $lat, 'lng' => $lng, 'km' => min($km, 50.0));
+				}
+			}
+			return $zones;
+		}
+
+		/** Whether a point lies inside one of the configured airport areas. */
+		public static function in_airport_zone($coords, ?array $zones = null): bool
+		{
+			$point = self::normalize_coordinates($coords);
+			if (!$point) {
+				return false;
+			}
+			$zones = null === $zones ? self::airport_zones() : $zones;
+			foreach ($zones as $zone) {
+				$d_lat = deg2rad($zone['lat'] - (float) $point['latitude']);
+				$d_lng = deg2rad($zone['lng'] - (float) $point['longitude']);
+				$a     = sin($d_lat / 2) ** 2 + cos(deg2rad((float) $point['latitude'])) * cos(deg2rad($zone['lat'])) * sin($d_lng / 2) ** 2;
+				if (6371.0 * 2 * atan2(sqrt($a), sqrt(1 - $a)) <= $zone['km']) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/**
+		 * Whether the quoted trip starts or ends at an airport, for the airport surcharge: the place
+		 * name contains an airport word, or the trip's coordinates fall inside an "Airport Locations"
+		 * area. Names alone let a customer skip the fee by typing the address another way ("JFK",
+		 * "Arrivals Hall"); the areas catch those trips. An area can only add the fee, never remove it.
+		 */
+		public static function trip_touches_airport(array $context): bool
+		{
+			if (self::is_airport_location($context['start_place'] ?? '') || self::is_airport_location($context['end_place'] ?? '')) {
+				return true;
+			}
+			$zones = self::airport_zones();
+			if (!$zones) {
+				return false;
+			}
+			return self::in_airport_zone($context['start_coords'] ?? array(), $zones) || self::in_airport_zone($context['end_coords'] ?? array(), $zones);
+		}
+
 		/**
 		 * The display copy of a booking line's item meta value, for wp-admin, emails and the account
 		 * pages. WooCommerce runs the stored value through wp_kses_post(), which turns "< div ...>" into
@@ -3972,7 +4098,7 @@ if (!class_exists('MPTBM_Function')) {
 
 			$airport_fee = 0.0;
 			$cfg_airport = (float) MP_Global_Function::get_settings('mptbm_general_settings', 'airport_pickup_fee', 0);
-			if ($cfg_airport > 0 && (self::is_airport_location($start) || self::is_airport_location($end))) {
+			if ($cfg_airport > 0 && self::trip_touches_airport($context)) {
 				$airport_fee = round($cfg_airport, 2);
 			}
 
