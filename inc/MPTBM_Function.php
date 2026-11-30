@@ -158,6 +158,65 @@ if (!class_exists('MPTBM_Function')) {
 		}
 
 		/**
+		 * A visitor-typed booking value (place name, flight number, passenger name...) as plain text.
+		 *
+		 * sanitize_text_field() and wp_strip_all_tags() keep "< div id=...>": PHP's strip_tags() does
+		 * not treat "<" followed by a space as a tag, but wp_kses_post() does, and WooCommerce prints
+		 * visible order item meta through it, so the text became a real element in wp-admin. None of
+		 * these values needs an angle bracket, so every "<" and ">" is dropped. Entities are left as
+		 * they are: location names saved by WordPress keep "&amp;", and route/zone prices match on them.
+		 *
+		 * @param mixed $value Raw (already unslashed) value.
+		 * @return string Single-line text without "<" or ">".
+		 */
+		public static function plain_text($value): string
+		{
+			if (!is_scalar($value)) {
+				return '';
+			}
+			$text = str_replace(array('<', '>'), '', sanitize_text_field((string) $value));
+			return trim((string) preg_replace('/\s+/', ' ', $text));
+		}
+
+		/**
+		 * Multi-line visitor text (a change request, a reason) for order notes, which WooCommerce also
+		 * prints through wp_kses_post(): sanitize_textarea_field() keeps "< div ...>", so no "<" or ">".
+		 *
+		 * @param mixed $value Raw (already unslashed) value.
+		 */
+		public static function plain_textarea($value): string
+		{
+			if (!is_scalar($value)) {
+				return '';
+			}
+			return trim(str_replace(array('<', '>'), '', sanitize_textarea_field((string) $value)));
+		}
+
+		/**
+		 * The display copy of a booking line's item meta value, for wp-admin, emails and the account
+		 * pages. WooCommerce runs the stored value through wp_kses_post(), which turns "< div ...>" into
+		 * a real element. Values saved before plain_text() existed may still hold that markup, so a "<"
+		 * followed by whitespace is shown as text. Real markup this plugin stores (prices, the calendar
+		 * link) never has whitespace after "<" and is left unchanged.
+		 *
+		 * @param mixed $display_value Value WooCommerce prepared.
+		 * @param mixed $meta          The WC_Meta_Data-like object ({key, value}).
+		 * @param mixed $item          The order item.
+		 * @return mixed
+		 */
+		public static function order_item_meta_display_value($display_value, $meta = null, $item = null)
+		{
+			$raw = is_object($meta) && isset($meta->value) ? $meta->value : null;
+			if (!is_string($raw) || !preg_match('/<\s/', $raw)) {
+				return $display_value;
+			}
+			if (!$item instanceof WC_Order_Item || '' === (string) $item->get_meta('_mptbm_id', true)) {
+				return $display_value;
+			}
+			return wp_kses_post((string) preg_replace('/<(?=\s)/', '&lt;', $raw));
+		}
+
+		/**
 		 * Which trip endpoints feed the fare through their coordinates, per search mode.
 		 *
 		 * The fare is measured between coordinates the browser posts, while the order and the
@@ -251,8 +310,8 @@ if (!class_exists('MPTBM_Function')) {
 			if (!$context || empty($context['created_at']) || (time() - (int) $context['created_at']) > HOUR_IN_SECONDS) {
 				return new WP_Error('mptbm_quote_expired', __('Your fare quote expired. Please search for the trip again.', 'ecab-taxi-booking-manager'));
 			}
-			if (strcasecmp(trim((string) $start_place), trim((string) ($context['start_place'] ?? ''))) !== 0
-				|| strcasecmp(trim((string) $end_place), trim((string) ($context['end_place'] ?? ''))) !== 0) {
+			if (strcasecmp(self::plain_text($start_place), self::plain_text($context['start_place'] ?? '')) !== 0
+				|| strcasecmp(self::plain_text($end_place), self::plain_text($context['end_place'] ?? '')) !== 0) {
 				return new WP_Error('mptbm_quote_mismatch', __('Trip details changed. Please search again to receive a verified fare.', 'ecab-taxi-booking-manager'));
 			}
 			if ($price_based && sanitize_key($price_based) !== sanitize_key($context['price_based'] ?? '')) {
@@ -3393,7 +3452,8 @@ if (!class_exists('MPTBM_Function')) {
 		 */
 		public static function verify_place_coordinates($label, $coords): array
 		{
-			$label  = trim(sanitize_text_field((string) $label));
+			// The same text the quote stores, so the name that is checked is the name that is booked.
+			$label  = self::plain_text($label);
 			$coords = self::normalize_coordinates($coords);
 			if ($label === '') {
 				$result = array('verified' => false, 'reason' => 'no_label', 'provider' => '');
@@ -3920,8 +3980,11 @@ if (!class_exists('MPTBM_Function')) {
 			$rush_hours = (float) MP_Global_Function::get_settings('mptbm_general_settings', 'rush_booking_hours', 0);
 			$cfg_rush   = (float) MP_Global_Function::get_settings('mptbm_general_settings', 'rush_booking_fee', 0);
 			if ($rush_hours > 0 && $cfg_rush > 0) {
-				$pickup_raw = (string) ($context['booking_datetime'] ?? ($context['start_date'] ?? ''));
-				$pickup_ts  = $pickup_raw ? strtotime($pickup_raw) : 0;
+				$pickup_raw = trim((string) ($context['booking_datetime'] ?? ($context['start_date'] ?? '')));
+				// Site-local time: strtotime() read it as UTC (WordPress pins PHP to UTC), so east of
+				// UTC the rush window shrank by the site's offset and those bookings paid no rush fee.
+				$pickup_at  = $pickup_raw !== '' ? date_create_immutable($pickup_raw, wp_timezone()) : false;
+				$pickup_ts  = $pickup_at ? $pickup_at->getTimestamp() : 0;
 				if ($pickup_ts > 0 && ($pickup_ts - time()) <= ($rush_hours * HOUR_IN_SECONDS)) {
 					$rush_fee = round($cfg_rush, 2);
 				}

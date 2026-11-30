@@ -31,7 +31,7 @@ update_option('mptbm_general_settings', $test_gen);
 $s_airport_rush = MPTBM_Function::calculate_surcharges(0, array(
     'start_place'      => 'Heathrow Airport',
     'end_place'        => 'Central London',
-    'booking_datetime' => gmdate('Y-m-d H:i', time() + 2 * 3600),
+    'booking_datetime' => wp_date('Y-m-d H:i', time() + 2 * 3600),
 ));
 $assert(abs($s_airport_rush['airport_fee'] - 15.0) < 0.001, 'Airport surcharge applied');
 $assert(abs($s_airport_rush['rush_fee'] - 25.0) < 0.001, 'Rush fee applied within 4h window');
@@ -40,7 +40,7 @@ $assert(abs($s_airport_rush['total'] - 40.0) < 0.001, 'Total surcharge = 40');
 $s_city_later = MPTBM_Function::calculate_surcharges(0, array(
     'start_place'      => 'Mayfair',
     'end_place'        => 'Soho',
-    'booking_datetime' => gmdate('Y-m-d H:i', time() + 48 * 3600),
+    'booking_datetime' => wp_date('Y-m-d H:i', time() + 48 * 3600),
 ));
 $assert(abs($s_city_later['total'] - 0.0) < 0.001, 'No surcharge for city ride 48h out');
 
