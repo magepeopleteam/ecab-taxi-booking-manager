@@ -258,8 +258,8 @@
 					if (session_status() === PHP_SESSION_NONE) session_start();
 					$_SESSION['mptbm_secure_distance'] = $distance;
 					$_SESSION['mptbm_secure_duration'] = $duration;
-					$_SESSION['mptbm_secure_start_place'] = isset($_POST['start_place']) ? sanitize_text_field($_POST['start_place']) : '';
-					$_SESSION['mptbm_secure_end_place'] = isset($_POST['end_place']) ? sanitize_text_field($_POST['end_place']) : '';
+					$_SESSION['mptbm_secure_start_place'] = isset($_POST['start_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['start_place'])) : '';
+					$_SESSION['mptbm_secure_end_place'] = isset($_POST['end_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['end_place'])) : '';
 					session_write_close();
 					} else {
 					// Only modes that don't price on distance get here (distance modes stop in
@@ -271,8 +271,8 @@
 						'distance'          => $server_data ? absint($server_data['distance']) : 0,
 						'duration'          => $server_data ? absint($server_data['duration']) : 0,
 						'distance_verified' => (bool) $server_data,
-						'start_place'       => isset($_POST['start_place']) ? sanitize_text_field(wp_unslash($_POST['start_place'])) : '',
-						'end_place'         => isset($_POST['end_place']) ? sanitize_text_field(wp_unslash($_POST['end_place'])) : '',
+						'start_place'       => isset($_POST['start_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['start_place'])) : '',
+						'end_place'         => isset($_POST['end_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['end_place'])) : '',
 						'start_coords'      => MPTBM_Function::normalize_coordinates($start_coords),
 						'end_coords'        => MPTBM_Function::normalize_coordinates($end_coords),
 						'extra_stop_coords' => $location_check['stop_coords'],
@@ -285,7 +285,7 @@
 						'waiting_time'      => isset($_POST['waiting_time']) ? absint($_POST['waiting_time']) : 0,
 						'two_way'           => isset($_POST['two_way']) ? max(1, absint($_POST['two_way'])) : 1,
 						'fixed_time'        => isset($_POST['fixed_time']) ? MPTBM_Function::normalize_fixed_time(wp_unslash($_POST['fixed_time'])) : 0,
-						'extra_stop_places' => isset($_POST['mptbm_extra_stop_place']) ? array_values(array_filter(array_map('sanitize_text_field', (array) wp_unslash($_POST['mptbm_extra_stop_place'])))) : array(),
+						'extra_stop_places' => isset($_POST['mptbm_extra_stop_place']) ? array_values(array_filter(array_map(array('MPTBM_Function', 'plain_text'), (array) wp_unslash($_POST['mptbm_extra_stop_place'])))) : array(),
 						'extra_stop_count'  => isset($_POST['mptbm_extra_stop_place']) ? count(array_filter((array) $_POST['mptbm_extra_stop_place'])) : 0,
 						'return_date'       => isset($_POST['return_date']) ? sanitize_text_field(wp_unslash($_POST['return_date'])) : '',
 						'return_time'       => isset($_POST['return_time']) ? sanitize_text_field(wp_unslash($_POST['return_time'])) : '',
@@ -382,8 +382,8 @@
 					if (session_status() === PHP_SESSION_NONE) session_start();
 					$_SESSION['mptbm_secure_distance'] = $distance;
 					$_SESSION['mptbm_secure_duration'] = $duration;
-					$_SESSION['mptbm_secure_start_place'] = isset($_POST['start_place']) ? sanitize_text_field($_POST['start_place']) : '';
-					$_SESSION['mptbm_secure_end_place'] = isset($_POST['end_place']) ? sanitize_text_field($_POST['end_place']) : '';
+					$_SESSION['mptbm_secure_start_place'] = isset($_POST['start_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['start_place'])) : '';
+					$_SESSION['mptbm_secure_end_place'] = isset($_POST['end_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['end_place'])) : '';
 					session_write_close();
 					} else {
 					$distance = isset($_POST['mptbm_distance']) ? absint($_POST['mptbm_distance']) : (isset($_COOKIE['mptbm_distance']) ? absint($_COOKIE['mptbm_distance']) : '');
@@ -393,8 +393,8 @@
 						'distance'          => $server_data ? absint($server_data['distance']) : 0,
 						'duration'          => $server_data ? absint($server_data['duration']) : 0,
 						'distance_verified' => (bool) $server_data,
-						'start_place'       => isset($_POST['start_place']) ? sanitize_text_field(wp_unslash($_POST['start_place'])) : '',
-						'end_place'         => isset($_POST['end_place']) ? sanitize_text_field(wp_unslash($_POST['end_place'])) : '',
+						'start_place'       => isset($_POST['start_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['start_place'])) : '',
+						'end_place'         => isset($_POST['end_place']) ? MPTBM_Function::plain_text(wp_unslash($_POST['end_place'])) : '',
 						'start_coords'      => MPTBM_Function::normalize_coordinates($start_coords),
 						'end_coords'        => MPTBM_Function::normalize_coordinates($end_coords),
 						'extra_stop_coords' => $location_check['stop_coords'],
@@ -407,7 +407,7 @@
 						'waiting_time'      => isset($_POST['waiting_time']) ? absint($_POST['waiting_time']) : 0,
 						'two_way'           => isset($_POST['two_way']) ? max(1, absint($_POST['two_way'])) : 1,
 						'fixed_time'        => isset($_POST['fixed_time']) ? MPTBM_Function::normalize_fixed_time(wp_unslash($_POST['fixed_time'])) : 0,
-						'extra_stop_places' => isset($_POST['mptbm_extra_stop_place']) ? array_values(array_filter(array_map('sanitize_text_field', (array) wp_unslash($_POST['mptbm_extra_stop_place'])))) : array(),
+						'extra_stop_places' => isset($_POST['mptbm_extra_stop_place']) ? array_values(array_filter(array_map(array('MPTBM_Function', 'plain_text'), (array) wp_unslash($_POST['mptbm_extra_stop_place'])))) : array(),
 						'extra_stop_count'  => isset($_POST['mptbm_extra_stop_place']) ? count(array_filter((array) $_POST['mptbm_extra_stop_place'])) : 0,
 						'return_date'       => isset($_POST['return_date']) ? sanitize_text_field(wp_unslash($_POST['return_date'])) : '',
 						'return_time'       => isset($_POST['return_time']) ? sanitize_text_field(wp_unslash($_POST['return_time'])) : '',
@@ -675,7 +675,7 @@
 					$places[] = array('end', isset($_POST['end_place']) ? wp_unslash($_POST['end_place']) : '', $end_coords);
 				}
 				if (in_array('stops', $endpoints, true)) {
-					$stop_labels = isset($_POST['mptbm_extra_stop_place']) ? array_values(array_filter(array_map('sanitize_text_field', (array) wp_unslash($_POST['mptbm_extra_stop_place'])))) : array();
+					$stop_labels = isset($_POST['mptbm_extra_stop_place']) ? array_values(array_filter(array_map(array('MPTBM_Function', 'plain_text'), (array) wp_unslash($_POST['mptbm_extra_stop_place'])))) : array();
 					// Names and coordinates can only be paired when they line up one to one;
 					// otherwise every stop is left without coordinates and fails the check.
 					$aligned = count($stop_labels) === count($stop_coords);

@@ -689,7 +689,8 @@ if (!class_exists('MPTBM_App_Booking')) {
 		}
 
 		public static function request_change(int $order_id, int $user_id, string $text) {
-			$text = trim(sanitize_textarea_field($text));
+			// Plain text: it goes into an order note, which wp-admin prints through wp_kses_post().
+			$text = MPTBM_Function::plain_textarea($text);
 			if ('' === $text || mb_strlen($text) > 500) {
 				return self::error('mptbm_app_bad_change', esc_html__('Describe the requested change in 500 characters or fewer.', 'ecab-taxi-booking-manager'));
 			}

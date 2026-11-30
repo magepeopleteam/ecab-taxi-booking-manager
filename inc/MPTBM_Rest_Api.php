@@ -1709,8 +1709,8 @@ if (!class_exists('MPTBM_REST_API')) {
             
             // Sanitize input data
             $taxi_id = absint($request->get_param('taxi_id'));
-            $pickup_location = sanitize_text_field($request->get_param('pickup_location'));
-            $dropoff_location = sanitize_text_field($request->get_param('dropoff_location'));
+            $pickup_location = MPTBM_Function::plain_text($request->get_param('pickup_location'));
+            $dropoff_location = MPTBM_Function::plain_text($request->get_param('dropoff_location'));
             $pickup_date = sanitize_text_field($request->get_param('pickup_date'));
             $pickup_time = sanitize_text_field($request->get_param('pickup_time'));
             $return_date = sanitize_text_field($request->get_param('return_date'));
@@ -2372,7 +2372,7 @@ if (!class_exists('MPTBM_REST_API')) {
                 return new WP_Error('cannot_cancel_completed', 'Cannot cancel completed booking', array('status' => 409));
             }
             
-            $reason = sanitize_text_field($request->get_param('reason')) ?: 'Cancelled via API';
+            $reason = MPTBM_Function::plain_text($request->get_param('reason')) ?: 'Cancelled via API';
             $refund_amount = floatval($request->get_param('refund_amount'));
             
             $order = null;
@@ -2482,7 +2482,7 @@ if (!class_exists('MPTBM_REST_API')) {
                 return new WP_Error('same_status', 'Status is already set to this value', array('status' => 409));
             }
             
-            $note = sanitize_text_field($request->get_param('note')) ?: sprintf('Status changed to %s via API', $new_status);
+            $note = MPTBM_Function::plain_text($request->get_param('note')) ?: sprintf('Status changed to %s via API', $new_status);
             
             $order = null;
             if ($booking_post->post_type === 'shop_order' && function_exists('wc_get_order')) {
@@ -2549,8 +2549,8 @@ if (!class_exists('MPTBM_REST_API')) {
             }
             
             $taxi_id = absint($request->get_param('taxi_id'));
-            $pickup_location = sanitize_text_field($request->get_param('pickup_location'));
-            $dropoff_location = sanitize_text_field($request->get_param('dropoff_location'));
+            $pickup_location = MPTBM_Function::plain_text($request->get_param('pickup_location'));
+            $dropoff_location = MPTBM_Function::plain_text($request->get_param('dropoff_location'));
             $passenger_count = absint($request->get_param('passenger_count')) ?: 1;
             $pricing_type = sanitize_text_field($request->get_param('pricing_type')) ?: 'distance';
             $pickup_date = sanitize_text_field($request->get_param('pickup_date'));

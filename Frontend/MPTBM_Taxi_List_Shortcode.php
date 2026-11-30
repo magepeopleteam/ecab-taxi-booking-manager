@@ -168,7 +168,8 @@ if (!class_exists('MPTBM_Taxi_List_Shortcode')) {
 
             $offset   = isset($_POST['offset']) ? absint($_POST['offset']) : 0;
             $per_page = isset($_POST['per_page']) ? absint($_POST['per_page']) : 20;
-            $per_page = $per_page > 0 ? $per_page : 20;
+            // A public request: keep one page bounded (each card renders the full vehicle).
+            $per_page = $per_page > 0 ? min(100, $per_page) : 20;
 
             $query = $this->query_vehicles($per_page, $offset);
 
