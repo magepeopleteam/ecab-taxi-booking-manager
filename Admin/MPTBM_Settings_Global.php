@@ -323,6 +323,14 @@ if (!class_exists('MPTBM_Settings_Global')) {
 						'default' => '0',
 					),
 					array(
+						'name' => 'mptbm_airport_zones',
+						'label' => esc_html__('Airport Locations (Map Areas)', 'ecab-taxi-booking-manager'),
+						'desc' => esc_html__('One airport per line: name | latitude, longitude | radius in km (default 3). Example: Heathrow | 51.4700, -0.4543 | 4. A trip that starts or ends inside one of these areas pays the airport surcharge even when the address does not contain the word "airport". Leave empty to detect airports by name only.', 'ecab-taxi-booking-manager'),
+						'type' => 'textarea',
+						'default' => '',
+						'placeholder' => 'Heathrow | 51.4700, -0.4543 | 4',
+					),
+					array(
 						'name' => 'rush_booking_hours',
 						'label' => esc_html__('Last-Minute / Rush Window (Hours)', 'ecab-taxi-booking-manager'),
 						'desc' => esc_html__('Apply a rush fee if pickup is within this many hours from booking time (0 to disable).', 'ecab-taxi-booking-manager'),
