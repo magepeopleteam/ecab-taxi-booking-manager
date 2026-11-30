@@ -50,7 +50,13 @@ jQuery(document).ready(function($) {
         // Send AJAX request
         $.post(mptbm_api.ajax_url, formData, function(response) {
             if (response.success) {
-                alert('API key generated successfully!');
+                const keyData = response.data && response.data.data ? response.data.data : response.data;
+                if (keyData && keyData.api_key) {
+                    $('#mptbm-generated-key-name').text(keyData.name || name);
+                    $('#mptbm-generated-api-key').text(keyData.api_key);
+                    $('#mptbm-generated-api-secret').text(keyData.api_secret || '');
+                    $('#mptbm-generated-key-panel').prop('hidden', false);
+                }
                 $form[0].reset();
                 $form.find('input[name="permissions[]"]').prop('checked', true);
                 loadApiKeys(); // Refresh the list
@@ -62,6 +68,12 @@ jQuery(document).ready(function($) {
         }).always(function() {
             $submitBtn.text(originalText).prop('disabled', false);
         });
+    });
+
+    // Dismiss one-time generated credentials panel and clear secret from DOM
+    $(document).on('click', '#mptbm-dismiss-generated-key', function() {
+        $('#mptbm-generated-key-name, #mptbm-generated-api-key, #mptbm-generated-api-secret').text('');
+        $('#mptbm-generated-key-panel').prop('hidden', true);
     });
 
     // Handle API key revocation
@@ -145,6 +157,7 @@ jQuery(document).ready(function($) {
                     </div>
                     <div class="api-key-details">
                         <div><strong>API Key:</strong> <code>${escapeHtml(key.api_key)}</code></div>
+                        <div><strong>Secret Key:</strong> <em class="mptbm-apidocs-secret-masked">Hidden (shown only once at creation)</em></div>
                         <div><strong>Permissions:</strong> ${permissions.map(p => escapeHtml(p)).join(', ')}</div>
                         <div><strong>Created:</strong> ${escapeHtml(createdDate)}</div>
                         <div><strong>Last Used:</strong> ${escapeHtml(lastUsed)}</div>
