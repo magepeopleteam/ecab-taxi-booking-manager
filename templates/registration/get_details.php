@@ -165,11 +165,9 @@ $day_specific_times = [];
 $mptbm_week_days = array_keys(MP_Global_Function::week_day());
 $mptbm_day_start = [];   // day => [start floats]
 $mptbm_day_end = [];     // day => [end floats]
-// The window a 24-hour (or overnight) vehicle contributes. Deliberately the same
-// 0.5-24 this form used to hard-code for everyone, so a site where every vehicle is
-// 24h keeps precisely the option list it has today and only sites that actually
-// configured a schedule see any change at all.
-$mptbm_full_day_start = 0.5;
+// The window a 24-hour (or overnight) vehicle contributes: full day from 00:00 to 24:00
+// so 10/15/30-minute intervals include 00:00 through 00:40 instead of starting at 00:50.
+$mptbm_full_day_start = 0.0;
 $mptbm_full_day_end = 24.0;
 
 foreach ($mptbm_all_transport_id as $mptbm_schedule_post_id) {
@@ -234,7 +232,7 @@ foreach ($mptbm_week_days as $mptbm_day) {
 // configured one behaves exactly as it did.
 $mptbm_all_starts = $mptbm_day_start ? array_merge(...array_values($mptbm_day_start)) : [];
 $mptbm_all_ends = $mptbm_day_end ? array_merge(...array_values($mptbm_day_end)) : [];
-$min_schedule_value = $mptbm_all_starts ? min($mptbm_all_starts) : 0.5;
+$min_schedule_value = $mptbm_all_starts ? min($mptbm_all_starts) : 0.0;
 $max_schedule_value = $mptbm_all_ends ? max($mptbm_all_ends) : 24;
 // Ensure the schedule values are numeric
 $min_schedule_value = floatval($min_schedule_value);
