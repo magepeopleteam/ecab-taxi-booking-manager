@@ -4288,8 +4288,17 @@ function mptbm_price_calculation(parent) {
 
 
         let base_price_extra = unit_base_price_extra * quantityVal * tax_multiplier_val;
+        let airport_fee = parseFloat(parent.find('[name="mptbm_post_id"]').attr("data-airport-fee") || 0);
 
-        total = total + base_transport_price + base_price_extra;
+        total = total + base_transport_price + base_price_extra + airport_fee;
+
+        if (airport_fee > 0) {
+            let $airportRow = jQuery('<div class="_dFlex justifyBetween"><span>Airport Surcharge</span><span></span></div>');
+            $airportRow.find('span').eq(1).html(mp_price_format(airport_fee));
+            target_summary.find(".mptbm_airport_fee_detail").empty().append($airportRow);
+        } else {
+            target_summary.find(".mptbm_airport_fee_detail").empty();
+        }
 
 
         parent.find(".mptbm_extra_service_item").each(function () {
@@ -4510,6 +4519,7 @@ function mptbm_calculate_base_distances(settings, pickup, dropoff, callback) {
                 parent.find('[name="mptbm_post_id"]').val(post_id);
                 parent.find('[name="mptbm_post_id"]').attr('data-price', transport_price * quantityVal);
                 parent.find('[name="mptbm_post_id"]').attr('data-unit-transport-price', transport_price);
+                parent.find('[name="mptbm_post_id"]').attr('data-airport-fee', parseFloat($this.attr('data-airport-fee') || 0));
                 parent.find('[name="mptbm_post_id"]').attr('data-base-price-calculated', 0);
                 parent.find('[name="mptbm_post_id"]').attr('data-unit-base-price', 0);
 

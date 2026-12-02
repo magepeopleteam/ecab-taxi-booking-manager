@@ -509,6 +509,10 @@ if (!class_exists('MPTBM_Woocommerce')) {
 					$cart_html = preg_replace('/<li>.*?Drop-Off Location.*?<\/li>/is', '', $cart_html);
 				}
 				$item_data[] = array('key' => mptbm_get_translation('booking_details_label', __('Booking Details', 'ecab-taxi-booking-manager')), 'value' => $cart_html);
+				$airport_fee = isset($cart_item['mptbm_airport_fee']) ? (float) $cart_item['mptbm_airport_fee'] : 0.0;
+				if ($airport_fee > 0) {
+					$item_data[] = array('key' => esc_html__('Airport Surcharge', 'ecab-taxi-booking-manager'), 'value' => wp_strip_all_tags(wc_price($airport_fee)));
+				}
 			}
 			return $item_data;
 		}

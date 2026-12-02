@@ -4099,7 +4099,8 @@ if (!class_exists('MPTBM_Function')) {
 			$airport_fee = 0.0;
 			$cfg_airport = (float) MP_Global_Function::get_settings('mptbm_general_settings', 'airport_pickup_fee', 0);
 			if ($cfg_airport > 0 && self::trip_touches_airport($context)) {
-				$airport_fee = round($cfg_airport, 2);
+				$is_return   = max(1, absint($context['two_way'] ?? 1)) > 1;
+				$airport_fee = round($cfg_airport * ($is_return ? 2 : 1), 2);
 			}
 
 			$rush_fee   = 0.0;
