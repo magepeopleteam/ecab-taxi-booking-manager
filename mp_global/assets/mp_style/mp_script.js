@@ -130,10 +130,23 @@ function mp_alert($this, attr = 'alert') {
 	"use strict";
 	$(document).ready(function () {
 		mp_load_date_picker();
-		$('.mp_select2').select2({
-			// Add configuration to prevent tooltip conflicts
-			closeOnSelect: false,
-			allowClear: true
+		$('.mp_select2').each(function () {
+			// Select2 4.0.13 merges every data-* attribute on the element into its
+			// options, and the dropdown adapter feeds dropdownParent to jQuery() -
+			// which parses a string starting with "<" as HTML. Post content a
+			// contributor writes can carry data-* on a kses-allowed tag, so a
+			// data-dropdown-parent of "<img src=x onerror=...>" ran as script on
+			// load. Strip the HTML-capable options here, and pass dropdownParent as
+			// a real element, so the attribute can never be used as markup.
+			this.removeAttribute('data-dropdown-parent');
+			this.removeAttribute('data-dropdown-css-class');
+			this.removeAttribute('data-selection-css-class');
+			$(this).select2({
+				// Add configuration to prevent tooltip conflicts
+				closeOnSelect: false,
+				allowClear: true,
+				dropdownParent: $(document.body)
+			});
 		});
 		
 		// Prevent tooltips on Select2 elements globally
@@ -233,16 +246,23 @@ function content_icon_change(currentTarget) {
 }
 function content_text_change(currentTarget) {
 	let openText = currentTarget.data('open-text');
-	openText = openText ? openText.toString() : '';
+	openText = (openText !== undefined && openText !== null) ? openText.toString() : '';
 	let closeText = currentTarget.data('close-text');
-	closeText = closeText ? closeText : '';
+	closeText = (closeText !== undefined && closeText !== null) ? closeText.toString() : '';
 	if (openText || closeText) {
-		let text = currentTarget.find('[data-text]').html();
-		text = text ? text.toString() : ''
+		// Insert the toggle label as plain text, never HTML. data-open-text /
+		// data-close-text are element attributes, and post content a contributor
+		// writes can carry data-* on kses-allowed tags (e.g. a .mpStyle .mpTabs
+		// block whose first tab auto-clicks on load); writing them with .html()
+		// parsed an entity-encoded "<img onerror=...>" there as markup and ran it.
+		// Reading and writing via .text() keeps any markup inert.
+		let textTarget = currentTarget.find('[data-text]');
+		let text = textTarget.text();
+		text = (text !== undefined && text !== null) ? text.toString() : '';
 		if (text !== openText) {
-			currentTarget.find('[data-text]').html(openText);
+			textTarget.text(openText);
 		} else {
-			currentTarget.find('[data-text]').html(closeText);
+			textTarget.text(closeText);
 		}
 	}
 }

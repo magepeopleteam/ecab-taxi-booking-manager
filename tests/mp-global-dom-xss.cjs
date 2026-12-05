@@ -1,0 +1,121 @@
+/**
+ * Regression tests for the DOM-XSS sinks reported by Patchstack against the
+ * shared mp_global library and the booking form:
+ *   1. content_text_change() wrote data-open-text / data-close-text with .html()
+ *      so a contributor's entity-encoded "<img onerror=...>" ran on tab load.
+ *   2. Select2 4.0.13 merged a data-dropdown-parent attribute into its options
+ *      and passed it to jQuery() as an HTML string.
+ *   3. The booking form's step indicator used the same .html() attribute sink,
+ *      and the manual-route map rendered location labels as HTML.
+ *
+ * npm install --prefix /tmp/ecab-xss-check jsdom jquery@3
+ * NODE_PATH=/tmp/ecab-xss-check/node_modules node tests/mp-global-dom-xss.cjs
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { JSDOM } = require('jsdom');
+
+const mpGlobal = path.join(__dirname, '../mp_global/assets/mp_style/mp_script.js');
+const select2 = path.join(__dirname, '../mp_global/assets/select_2/select2.min.js');
+const registration = path.join(__dirname, '../assets/frontend/mptbm_registration.js');
+
+const PAYLOAD = '<img src=x onerror="window.__xssFired=true">';
+let passed = 0;
+function ok(cond, msg) { assert.ok(cond, msg); passed++; }
+
+/* Extract a single top-level `function name(...) { ... }` by brace matching. */
+function extractFunction(source, name) {
+	const marker = 'function ' + name + '(';
+	const start = source.indexOf(marker);
+	assert.ok(start >= 0, 'function not found: ' + name);
+	let i = source.indexOf('{', start);
+	let depth = 0;
+	for (; i < source.length; i++) {
+		if (source[i] === '{') depth++;
+		else if (source[i] === '}') { depth--; if (depth === 0) return source.slice(start, i + 1); }
+	}
+	throw new Error('unbalanced braces for ' + name);
+}
+
+/* ---- 1. content_text_change() inserts plain text, never markup ---- */
+(function () {
+	const dom = new JSDOM('<div class="box" data-open-text=\'' + PAYLOAD + '\' data-close-text="Close"><span data-text>Open</span></div>');
+	const $ = require('jquery')(dom.window);
+	const ctx = vm.createContext({ jQuery: $, window: dom.window, document: dom.window.document });
+	vm.runInContext(extractFunction(fs.readFileSync(mpGlobal, 'utf8'), 'content_text_change'), ctx);
+
+	ctx.content_text_change($('.box'));
+	const $text = $('.box [data-text]');
+	ok($text.children('img').length === 0, 'content_text_change must not create an <img> element');
+	ok($text.text() === PAYLOAD, 'content_text_change must store the payload as literal text');
+	ok(dom.window.__xssFired === undefined, 'content_text_change must not run attribute markup');
+	// Toggle back and forth still works for a normal label.
+	ctx.content_text_change($('.box'));
+	ok($text.text() === 'Close', 'content_text_change toggles to the close label');
+})();
+
+/* ---- 2. Select2 ignores a data-dropdown-parent attribute ---- */
+(function () {
+	const source = fs.readFileSync(select2, 'utf8');
+	ok(/fromElement=function\(e\)\{var t=\["select2","dropdownParent"\]/.test(source),
+		'select2 fromElement must exclude dropdownParent from data-* merging');
+
+	const dom = new JSDOM(
+		'<!doctype html><html><body>' +
+		'<select class="mp_select2" data-dropdown-parent=\'' + PAYLOAD + '\'><option value="a">a</option></select>' +
+		'</body></html>',
+		{ runScripts: 'outside-only', pretendToBeVisual: true }
+	);
+	const $ = require('jquery')(dom.window);
+	// Minimal globals Select2's UMD build touches under jsdom.
+	dom.window.jQuery = dom.window.$ = $;
+	vm.runInContext(source, vm.createContext(dom.window));
+
+	$('.mp_select2').select2();
+	$('.mp_select2').select2('open');
+
+	ok(dom.window.document.querySelectorAll('img').length === 0,
+		'a data-dropdown-parent value must never be parsed into an element');
+	ok(dom.window.__xssFired === undefined, 'Select2 must not run the attribute markup');
+	const $dropdown = $('.select2-dropdown');
+	ok($dropdown.length === 1 && $dropdown.closest('body').length === 1,
+		'the dropdown must attach under <body>, not an attacker-supplied parent');
+})();
+
+/* ---- 3a. Booking-form step indicator inserts text, not markup ---- */
+(function () {
+	const source = fs.readFileSync(registration, 'utf8');
+	ok(source.indexOf(".find('[data-text]').html(isDone ? closeText : openText)") === -1,
+		'step indicator must not write the step label with .html()');
+	ok(source.indexOf(".find('[data-text]').text(isDone ? closeText : openText)") !== -1,
+		'step indicator must write the step label with .text()');
+})();
+
+/* ---- 3b. mptbm_escape_html neutralises markup, and the map lookups are scoped ---- */
+(function () {
+	const source = fs.readFileSync(registration, 'utf8');
+	const dom = new JSDOM('<div></div>');
+	const $ = require('jquery')(dom.window);
+	const ctx = vm.createContext({ jQuery: $, window: dom.window, document: dom.window.document });
+	vm.runInContext(extractFunction(source, 'mptbm_escape_html'), ctx);
+	ok(ctx.mptbm_escape_html(PAYLOAD) === '&lt;img src=x onerror="window.__xssFired=true"&gt;',
+		'mptbm_escape_html must entity-encode angle brackets');
+	ok(ctx.mptbm_escape_html(null) === '', 'mptbm_escape_html must treat null as empty');
+
+	ok(source.indexOf('marker.bindTooltip(mptbm_escape_html(location.label)') !== -1,
+		'the permanent Leaflet tooltip must escape the label');
+
+	// The wrapper lookup prefers the plugin's own form over a bare look-alike.
+	const page = new JSDOM(
+		'<div class="mptbm_map_area" data-manual-map="yes" id="attacker"></div>' +
+		'<div class="mptbm_transport_search_area"><div class="mptbm_map_area" id="real"></div></div>'
+	);
+	const ctx2 = vm.createContext({ document: page.window.document, window: page.window, jQuery: require('jquery')(page.window) });
+	vm.runInContext(extractFunction(source, 'mptbm_get_current_map_wrap'), ctx2);
+	ok(ctx2.mptbm_get_current_map_wrap().id === 'real',
+		'map wrapper lookup must prefer the plugin form over a look-alike in post content');
+})();
+
+console.log('mp-global-dom-xss.cjs: ' + passed + ' assertions passed');

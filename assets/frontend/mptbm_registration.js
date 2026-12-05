@@ -740,12 +740,28 @@ function mptbmCreateMarker(place) {
 // and fall back to a bare lookup for the tabless [mptbm_booking] shortcode.
 function mptbm_get_current_map_area() {
     var scoped = document.querySelector('.mptb-tab-content.current #mptbm_map_area');
-    return scoped || document.getElementById('mptbm_map_area');
+    // Prefer the visible tab, then the plugin's own booking form, before any
+    // bare #mptbm_map_area: a look-alike div with that id dropped into post
+    // content would otherwise be the first match and hijack the map.
+    return scoped
+        || document.querySelector('.mptbm_transport_search_area #mptbm_map_area')
+        || document.getElementById('mptbm_map_area');
 }
 
 function mptbm_get_current_map_wrap() {
     var scoped = document.querySelector('.mptb-tab-content.current .mptbm_map_area');
-    return scoped || document.querySelector('.mptbm_map_area');
+    return scoped
+        || document.querySelector('.mptbm_transport_search_area .mptbm_map_area')
+        || document.querySelector('.mptbm_map_area');
+}
+
+// Escape a value to plain text so it is safe to concatenate into an HTML
+// string (Leaflet tooltips and Google label/title options render strings as
+// HTML). Route labels come from plugin settings today, but WordPress strips
+// the <script> that carries them from post content, so this also keeps the
+// renderer safe if that data ever becomes user-influenced.
+function mptbm_escape_html(value) {
+    return jQuery('<div>').text(value == null ? '' : String(value)).html();
 }
 
 function mptbm_get_manual_map_locations() {
@@ -836,13 +852,15 @@ function mptbm_render_manual_osm_locations() {
             return;
         }
         var marker = L.marker([lat, lng], { title: location.label }).addTo(mptbm_osm_map);
-        marker.bindTooltip(location.label, {
+        // Leaflet renders a string tooltip/popup as HTML, so escape the label
+        // (bindPopup already did; the permanent tooltip did not).
+        marker.bindTooltip(mptbm_escape_html(location.label), {
             permanent: true,
             direction: 'top',
             offset: [0, -8],
             className: 'mptbm-manual-location-label'
         });
-        marker.bindPopup('<strong>' + jQuery('<div>').text(location.label).html() + '</strong>');
+        marker.bindPopup('<strong>' + mptbm_escape_html(location.label) + '</strong>');
         mptbm_manual_osm_markers.push(marker);
         mptbm_manual_osm_markers_by_key[location.key] = marker;
         mptbm_manual_location_coordinates[location.key] = { latitude: lat, longitude: lng };
@@ -919,7 +937,7 @@ function mptbm_render_manual_google_locations() {
             title: location.label,
             label: { text: location.label, color: '#172033', fontSize: '12px', fontWeight: '700' }
         });
-        var infoWindow = new google.maps.InfoWindow({ content: '<strong>' + jQuery('<div>').text(location.label).html() + '</strong>' });
+        var infoWindow = new google.maps.InfoWindow({ content: '<strong>' + mptbm_escape_html(location.label) + '</strong>' });
         marker.addListener('click', function () { infoWindow.open({ anchor: marker, map: mptbm_map }); });
         mptbm_manual_google_markers.push(marker);
         mptbm_manual_google_markers_by_key[location.key] = marker;
@@ -4009,7 +4027,10 @@ function mptbm_set_step_active(parent, targetSelector) {
         var openText = $step.data('open-text') != null ? $step.data('open-text').toString() : '';
         var closeText = $step.data('close-text') != null ? $step.data('close-text').toString() : '';
         if (openText || closeText) {
-            $step.find('[data-text]').html(isDone ? closeText : openText);
+            // Plain text, not HTML: these are data-* attribute values (same sink
+            // pattern as mp_script.js content_text_change). .text() keeps any
+            // markup inert instead of parsing and running it.
+            $step.find('[data-text]').text(isDone ? closeText : openText);
         }
     });
 }
