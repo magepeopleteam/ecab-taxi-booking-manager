@@ -219,6 +219,9 @@ Appneck SDK **does not gather any data by default.** The SDK only starts gatheri
 Learn more about how [Appneck collects and uses this data](https://appneck.com/privacy-policy/).
 
 == Changelog ==
+= 2.2.14 - 2026-12-07 =
+* Security: Improved security hardening.
+
 = 2.2.13 - 2026-12-05 =
 * Security: Fix two stored DOM cross-site-scripting issues where contributor-authored post content could run script in a reviewer's session. The shared UI script now inserts toggle labels (data-open-text / data-close-text) as plain text, and the bundled Select2 no longer accepts a data-dropdown-parent attribute as HTML. Route-map location labels are escaped before rendering.
 
