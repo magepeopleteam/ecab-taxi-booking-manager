@@ -1205,6 +1205,59 @@ if (!class_exists('MPTBM_Function')) {
 			return 'on' === MP_Global_Function::get_post_info($post_id, 'mptbm_inclusive_manual_locations', 'off');
 		}
 
+		/**
+		 * Fixed price of the manual route a map search matches, for a Combined Pricing
+		 * vehicle with Manual Pricing ON; null when no route applies.
+		 *
+		 * The map form sends coordinates, not location names, so a route matches when
+		 * the pickup is near its start Location and the drop-off near its end Location
+		 * (each Location's saved coordinates, within the same 1 km is_point_in_fixed_zone()
+		 * uses for Location rows elsewhere). Rows are tried in the order the admin sorted
+		 * them. Rows without a positive price, Locations without coordinates and searches
+		 * without coordinates never match, so they keep the per-km fare.
+		 *
+		 * @param int        $post_id        Transportation post.
+		 * @param array|null $pickup_coords  ['latitude' => , 'longitude' => ] of the pickup.
+		 * @param array|null $dropoff_coords Same for the drop-off.
+		 * @return float|null
+		 */
+		public static function inclusive_manual_route_price($post_id, $pickup_coords, $dropoff_coords)
+		{
+			if (empty($pickup_coords) || empty($dropoff_coords) || !self::inclusive_manual_enabled($post_id)) {
+				return null;
+			}
+			$routes = MP_Global_Function::get_post_info($post_id, 'mptbm_terms_price_info', array());
+			if (!is_array($routes) || !$routes) {
+				return null;
+			}
+			$zone_keys = array();
+			$zone_key = static function ($slug) use (&$zone_keys) {
+				$slug = (string) $slug;
+				if (!array_key_exists($slug, $zone_keys)) {
+					$term = '' !== $slug ? get_term_by('slug', $slug, 'locations') : false;
+					$zone_keys[$slug] = $term ? 'term_' . (int) $term->term_id : '';
+				}
+				return $zone_keys[$slug];
+			};
+			foreach ($routes as $route) {
+				if (!is_array($route)) {
+					continue;
+				}
+				$route_price = isset($route['price']) ? (float) $route['price'] : 0.0;
+				if ($route_price <= 0) {
+					continue;
+				}
+				$start_zone = $zone_key($route['start_location'] ?? '');
+				$end_zone = $zone_key($route['end_location'] ?? '');
+				if ('' !== $start_zone && '' !== $end_zone
+					&& self::is_point_in_fixed_zone($start_zone, $pickup_coords)
+					&& self::is_point_in_fixed_zone($end_zone, $dropoff_coords)) {
+					return $route_price;
+				}
+			}
+			return null;
+		}
+
 		public static function get_price($post_id, $distance = 1000, $duration = 3600, $start_place = '', $destination_place = '', $waiting_time = 0, $two_way = 1, $fixed_time = 0, $end_coords = null, $pickup_coords_hint = null, $dropoff_coords_hint = null)
 		{
 			$price = 0;
@@ -1293,7 +1346,22 @@ if (!class_exists('MPTBM_Function')) {
                     $waiting_price = 0;
                 }
 
-				if ($price_based == 'inclusive' && $original_price_based == 'dynamic') {
+				// Combined Pricing with Manual Pricing ON, searched on the map form: a trip
+				// whose pickup and drop-off match one of the vehicle's manual routes is
+				// charged that route's fixed price; every other trip keeps the per-km/hour
+				// fare below ("Routes not covered here fall back to the active pricing model").
+				$inclusive_route_price = ($price_based == 'inclusive' && $original_price_based == 'dynamic')
+					? self::inclusive_manual_route_price(
+						$post_id,
+						$pickup_coords_hint ?: ($search_context['start_coords'] ?? null),
+						$dropoff_coords_hint ?: ($search_context['end_coords'] ?? null)
+					)
+					: null;
+
+				if (null !== $inclusive_route_price) {
+					$price = $inclusive_route_price;
+					self::$fixed_route_matches[(int) $post_id] = true;
+				} elseif ($price_based == 'inclusive' && $original_price_based == 'dynamic') {
 					$hour_price = (float) MP_Global_Function::get_post_info($post_id, 'mptbm_hour_price');
 					$km_price = (float) MP_Global_Function::get_post_info($post_id, 'mptbm_km_price');
 

@@ -15,7 +15,7 @@
 				// file. Instantiating it again here caused the demo popup to render
 				// twice (duplicate element IDs broke the progress bar).
 				$this->init_api_documentation();
-				add_filter('use_block_editor_for_post_type', [$this, 'disable_gutenberg'], 10, 2);
+				add_filter('use_block_editor_for_post_type', [$this, 'disable_gutenberg'], 100, 2);
 				add_action('upgrader_process_complete', [$this, 'flush_rewrite'], 10, 2);
 			}
 			}
@@ -90,9 +90,19 @@
 			new MPTBM_API_Documentation();
 		}
 			//************Disable Gutenberg************************//
+			/**
+			 * The Transportation edit screen always uses the classic editor.
+			 *
+			 * Its top bar (Public / Private / Save Draft and the Publish button) and the
+			 * tabbed settings panel are built on the classic post.php form. In the block
+			 * editor the top bar covers the editor's own header and its save actions find
+			 * no form to submit, so a vehicle could never be published. The shared
+			 * "Disable Block/Gutenberg Editor" setting (also used by sibling MagePeople
+			 * plugins for their own post types) therefore no longer applies here, and the
+			 * late priority keeps another plugin from switching this screen back.
+			 */
 			public function disable_gutenberg($current_status, $post_type) {
-				$user_status = MP_Global_Function::get_settings('mp_global_settings', 'disable_block_editor', 'yes');
-				if ($post_type === MPTBM_Function::get_cpt() && $user_status == 'yes') {
+				if ($post_type === MPTBM_Function::get_cpt()) {
 					return false;
 				}
 				return $current_status;
