@@ -4,7 +4,7 @@ Author URI : https://mage-people.com
 Tags: Taxi booking, Cab booking, Ride booking , Chauffeur service, Airport transfer, Distance based pricing, Fare calculator, Car booking, Map Booking, Limousine service, Transportation, Dispatch system
 Requires at least: 5.3
 Stable tag: trunk
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -219,6 +219,11 @@ Appneck SDK **does not gather any data by default.** The SDK only starts gatheri
 Learn more about how [Appneck collects and uses this data](https://appneck.com/privacy-policy/).
 
 == Changelog ==
+= 2.2.18 - 2026-12-10 =
+* Security: Improved security hardening.
+* Improvement: Mptbm: close the two other data-* sinks left in mp script.js.
+* Improvement: Mptbm: publish Manual Routes vehicles; apply manual routes on the map form.
+
 = 2.2.15 - 2026-12-10 =
 * Security: Fix a stored DOM cross-site-scripting issue where a data-href value in contributor-authored post content could run script when clicked. Clickable data-href elements now only navigate to http(s) URLs. Two related attributes read by the shared UI script (the input text mirror and data-collapse-close-inside) are now handled as plain text and selectors only. Thanks to Trash for the responsible disclosure.
 * Fix: Vehicles, for example with the Manual Routes pricing model, could not be published when the edit screen opened in the block editor. The Transportation screen now always uses the classic editor it is built for.
