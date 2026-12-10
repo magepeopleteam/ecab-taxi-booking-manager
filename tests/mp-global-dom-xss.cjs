@@ -17,7 +17,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 
-const mpGlobal = path.join(__dirname, '../mp_global/assets/mp_style/mp_script.js');
+const mpGlobal = process.env.ECAB_MP_SCRIPT || path.join(__dirname, '../mp_global/assets/mp_style/mp_script.js');
 const select2 = path.join(__dirname, '../mp_global/assets/select_2/select2.min.js');
 const registration = path.join(__dirname, '../assets/frontend/mptbm_registration.js');
 
@@ -202,6 +202,74 @@ function extractFunction(source, name) {
 	navigatedTo = null;
 	$('#rel-link').trigger('click');
 	ok(navigatedTo === 'https://example.com/taxi/suv/', 'clicking a relative data-href element must resolve and navigate');
+})();
+
+/* ---- 5. Same-class sinks: input mirror (.html) and collapse-close-inside ($()) ---- */
+(function () {
+	const source = fs.readFileSync(mpGlobal, 'utf8');
+	const ENC = PAYLOAD.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+	const dom = new JSDOM(
+		'<!doctype html><html><body><div class="mpStyle">' +
+			// data-value is copied into the field by content_input_value_change(),
+			// which the tab auto-click runs on page load, then "change" fires.
+			'<div id="tab"><span id="src" data-value="' + ENC + '" data-input-text="m1"></span></div>' +
+			'<div id="mirror" data-input-change="m1">old</div>' +
+			'<input id="name-in" data-input-text="nm"><b id="name-out" data-input-change="nm"></b>' +
+			'<input id="quote-in" data-input-text="a\'b"><i id="quote-out" data-input-change="a\'b"></i>' +
+			'<span id="evil" data-collapse-target="x" data-collapse-close-inside="' + ENC + '"></span>' +
+			'<span id="bad-sel" data-collapse-target="x" data-collapse-close-inside="[[["></span>' +
+			'<div id="cci"><div data-collapse="p1" class="mActive">p1</div><div data-collapse="p2">p2</div>' +
+				'<span id="btn-p2" data-collapse-target="p2" data-collapse-close-inside="#cci"></span>' +
+				'<span data-collapse-target="p1" data-add-class="mActive" class="mActive"></span></div>' +
+		'</div></body></html>',
+		{ url: 'https://example.com/post/', runScripts: 'outside-only' }
+	);
+	const win = dom.window;
+	// jQuery turns an HTML string into elements through innerHTML, so count
+	// every innerHTML write that carries the payload's <img>.
+	let htmlWrites = 0;
+	const proto = Object.getOwnPropertyDescriptor(win.Element.prototype, 'innerHTML') ? win.Element.prototype : win.HTMLElement.prototype;
+	const desc = Object.getOwnPropertyDescriptor(proto, 'innerHTML');
+	Object.defineProperty(proto, 'innerHTML', {
+		configurable: true,
+		get: desc.get,
+		set: function (v) { if (/<img/i.test(String(v))) { htmlWrites++; } return desc.set.call(this, v); }
+	});
+	const $ = require('jquery')(win);
+	$.fx.off = true;
+	const ctx = vm.createContext({ $: $, jQuery: $, window: win, document: win.document });
+	['content_text_change', 'content_icon_change', 'content_input_value_change'].forEach(function (name) {
+		vm.runInContext(extractFunction(source, name), ctx);
+	});
+	const mirrorHandler = source.match(/\$\(document\)\.on\('keyup change', '\.mpStyle \[data-input-text\]'[\s\S]*?\n\t\}\);/);
+	ok(Boolean(mirrorHandler), 'mp_script.js must register the [data-input-text] mirror handler');
+	vm.runInContext(mirrorHandler[0], ctx);
+	vm.runInContext('var collapse_close_inside = ' + extractFunction(source, 'collapse_close_inside') + ';', ctx);
+
+	// 0-click chain: data-value -> field -> change -> mirror.
+	ctx.content_input_value_change($('#tab'));
+	ok($('#mirror img').length === 0, 'input mirror must not create an <img> from a data-value attribute');
+	ok(htmlWrites === 0, 'input mirror must not write the value through innerHTML');
+	ok($('#mirror').text() === PAYLOAD, 'input mirror must show the value as literal text');
+
+	// Legitimate typing still mirrors, as text.
+	$('#name-in').val('Jane <Doe> & Co').trigger('keyup');
+	ok($('#name-out').text() === 'Jane <Doe> & Co' && $('#name-out').children().length === 0,
+		'input mirror copies typed text verbatim without creating elements');
+	// An id containing a quote no longer breaks the selector.
+	$('#quote-in').val('ok').trigger('change');
+	ok($('#quote-out').text() === 'ok', 'input mirror matches an id containing a quote');
+
+	// collapse-close-inside: HTML in the attribute is never built into elements.
+	htmlWrites = 0;
+	ok(ctx.collapse_close_inside($('#evil')) === true, 'collapse_close_inside returns true for an HTML value');
+	ok(htmlWrites === 0, 'collapse_close_inside must not build elements from its attribute');
+	ok(ctx.collapse_close_inside($('#bad-sel')) === true, 'collapse_close_inside tolerates an invalid selector');
+
+	// A real selector still closes the other open panel in that scope.
+	ctx.collapse_close_inside($('#btn-p2'));
+	ok(!$('#cci [data-collapse="p1"]').hasClass('mActive'), 'collapse_close_inside still closes sibling panels');
+	ok(!$('#cci [data-collapse-target="p1"]').hasClass('mActive'), 'collapse_close_inside still clears the trigger class');
 })();
 
 console.log('mp-global-dom-xss.cjs: ' + passed + ' assertions passed');
