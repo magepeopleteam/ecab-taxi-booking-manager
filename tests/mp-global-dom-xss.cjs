@@ -118,4 +118,90 @@ function extractFunction(source, name) {
 		'map wrapper lookup must prefer the plugin form over a look-alike in post content');
 })();
 
+/* ---- 4. data-href click handler only navigates to safe http/https URLs ---- */
+(function () {
+	const source = fs.readFileSync(mpGlobal, 'utf8');
+	const dom = new JSDOM(
+		'<!doctype html><html><body>' +
+		'<div class="mpStyle">' +
+			'<a id="xss-link" data-href="javascript:alert(document.domain)">click me</a>' +
+			'<a id="safe-link" data-href="https://example.com/taxi/sedan/">safe</a>' +
+			'<a id="rel-link" data-href="/taxi/suv/">rel</a>' +
+		'</div>' +
+		'</body></html>',
+		{ url: 'https://example.com/post/', runScripts: 'outside-only' }
+	);
+	const $ = require('jquery')(dom.window);
+	let navigatedTo = null;
+	const fakeLocation = {
+		protocol: 'https:',
+		origin: 'https://example.com',
+		pathname: '/post/',
+		search: '',
+		get href() { return 'https://example.com/post/'; },
+		set href(v) { navigatedTo = v; }
+	};
+	const windowProxy = new Proxy(dom.window, {
+		get(target, prop) {
+			return prop === 'location' ? fakeLocation : Reflect.get(target, prop);
+		}
+	});
+	const ctx = vm.createContext({
+		$: $,
+		jQuery: $,
+		window: windowProxy,
+		document: dom.window.document,
+		URL: dom.window.URL
+	});
+
+	vm.runInContext(extractFunction(source, 'mp_safe_href'), ctx);
+
+	const blocked = [
+		'',
+		null,
+		undefined,
+		'javascript:alert(document.domain)',
+		'JaVaScRiPt:alert(1)',
+		'javascript://%0aalert(1)',
+		'   javascript:alert(1)',
+		'https://example.com/ ',
+		'\tjavascript:alert(1)',
+		'\x01javascript:alert(1)',
+		'java\tscript:alert(1)',
+		'data:text/html,<script>alert(1)</script>',
+		'vbscript:msgbox(1)',
+		'//evil.com/phish',
+		'\\\\evil.com/phish',
+		'/\\evil.com/phish'
+	];
+	for (const bad of blocked) {
+		ok(ctx.mp_safe_href(bad) === '', 'mp_safe_href must reject unsafe/malformed href: ' + JSON.stringify(bad));
+	}
+
+	ok(ctx.mp_safe_href('https://example.com/taxi/sedan/') === 'https://example.com/taxi/sedan/',
+		'mp_safe_href must allow https: URLs');
+	ok(ctx.mp_safe_href('http://example.com/taxi/sedan/') === 'http://example.com/taxi/sedan/',
+		'mp_safe_href must allow http: URLs');
+	ok(ctx.mp_safe_href('/taxi/suv/') === 'https://example.com/taxi/suv/',
+		'mp_safe_href must resolve same-origin relative paths to http/https');
+
+	// Verify the actual delegated click handler in mp_script.js rejects attacker payloads
+	// and allows legitimate navigation.
+	const clickMatch = source.match(/\$\(document\)\.on\(['"]click['"],\s*['"]\.mpStyle \[data-href\]['"][\s\S]*?\}\);/);
+	ok(Boolean(clickMatch), 'mp_script.js must register the .mpStyle [data-href] click handler');
+	vm.runInContext(clickMatch[0], ctx);
+
+	navigatedTo = null;
+	$('#xss-link').trigger('click');
+	ok(navigatedTo === null, 'clicking a javascript: data-href element must not navigate');
+
+	navigatedTo = null;
+	$('#safe-link').trigger('click');
+	ok(navigatedTo === 'https://example.com/taxi/sedan/', 'clicking a valid https: data-href element must navigate');
+
+	navigatedTo = null;
+	$('#rel-link').trigger('click');
+	ok(navigatedTo === 'https://example.com/taxi/suv/', 'clicking a relative data-href element must resolve and navigate');
+})();
+
 console.log('mp-global-dom-xss.cjs: ' + passed + ' assertions passed');

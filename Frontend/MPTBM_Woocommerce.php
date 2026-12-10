@@ -424,7 +424,7 @@ if (!class_exists('MPTBM_Woocommerce')) {
 		{
 			$mptbm_id = array_key_exists('mptbm_id', $cart_item) ? $cart_item['mptbm_id'] : 0;
 			if (get_post_type($mptbm_id) == MPTBM_Function::get_cpt()) {
-				$thumbnail = '<div class="bg_image_area" data-href="' . get_the_permalink($mptbm_id) . '"><div data-bg-image="' . MP_Global_Function::get_image_url($mptbm_id) . '"></div></div>';
+				$thumbnail = '<div class="bg_image_area" data-href="' . esc_url(get_the_permalink($mptbm_id)) . '"><div data-bg-image="' . esc_url(MP_Global_Function::get_image_url($mptbm_id)) . '"></div></div>';
 			}
 			return $thumbnail;
 		}

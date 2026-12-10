@@ -195,6 +195,28 @@ function mp_resize_bg_image_area(target, bg_url) {
 		target.css({"min-height": height});
 	});
 }
+function mp_safe_href(rawHref) {
+	if (rawHref === undefined || rawHref === null) {
+		return '';
+	}
+	let href = String(rawHref);
+	// Reject empty values, leading/trailing whitespace, ASCII control chars
+	// (which WHATWG URL parsers strip before checking scheme, e.g. "\tjavascript:..."),
+	// and protocol-relative / backslash-prefixed URLs ("//evil.com", "\\evil.com").
+	if (!href || /^\s|\s$/.test(href) || /[\u0000-\u001f\u007f]/.test(href) || /^(?:\/\/|[/\\]\\)/.test(href)) {
+		return '';
+	}
+	try {
+		let base = (window.location && /^https?:$/i.test(window.location.protocol)) ? window.location.href : undefined;
+		let parsed = new URL(href, base);
+		if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+			return parsed.href;
+		}
+	} catch (e) {
+		return '';
+	}
+	return '';
+}
 (function ($) {
 	let bg_image_load = false;
 	$(document).ready(function () {
@@ -212,9 +234,12 @@ function mp_resize_bg_image_area(target, bg_url) {
 		}
 	});
 	$(document).on('click', '.mpStyle [data-href]', function () {
-		let href = $(this).data('href');
-		if (href) {
-			window.location.href = href;
+		// Validate scheme before navigation: wp_kses_post() allows data-* on
+		// contributor content, so an unvalidated data-href="javascript:..."
+		// would otherwise execute in the page origin on click.
+		let safeHref = mp_safe_href($(this).data('href'));
+		if (safeHref) {
+			window.location.href = safeHref;
 		}
 	});
 	$(window).on('load , resize', function () {
