@@ -219,6 +219,11 @@ Appneck SDK **does not gather any data by default.** The SDK only starts gatheri
 Learn more about how [Appneck collects and uses this data](https://appneck.com/privacy-policy/).
 
 == Changelog ==
+= 2.2.15 - 2026-12-10 =
+* Security: Fix a stored DOM cross-site-scripting issue where a data-href value in contributor-authored post content could run script when clicked. Clickable data-href elements now only navigate to http(s) URLs. Two related attributes read by the shared UI script (the input text mirror and data-collapse-close-inside) are now handled as plain text and selectors only. Thanks to Trash for the responsible disclosure.
+* Fix: Vehicles, for example with the Manual Routes pricing model, could not be published when the edit screen opened in the block editor. The Transportation screen now always uses the classic editor it is built for.
+* Fix: Combined Pricing Model with Manual Pricing ON now charges a manual route's fixed price on the map booking form when the pickup and drop-off are within 1 km of that route's locations. All other trips keep the per-km price.
+
 = 2.2.14 - 2026-12-07 =
 * Security: Improved security hardening.
 
