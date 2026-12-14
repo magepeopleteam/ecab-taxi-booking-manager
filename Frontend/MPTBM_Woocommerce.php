@@ -36,6 +36,9 @@ if (!class_exists('MPTBM_Woocommerce')) {
 
 			add_action('woocommerce_checkout_order_processed', array($this, 'checkout_order_processed'), 90, 3);
 			add_action('woocommerce_store_api_checkout_order_processed', array($this, 'checkout_order_processed'), 90, 3);
+			// The Store API (checkout block, Apple Pay / Google Pay express buttons) never fires
+			// woocommerce_after_checkout_validation, so it gets the same availability check here.
+			add_action('woocommerce_store_api_cart_errors', array($this, 'store_api_cart_errors'), 10, 2);
 			add_filter('woocommerce_order_status_changed', array($this, 'order_status_changed'));
 			add_action('woocommerce_update_order', array($this, 'sync_booking_customer'), 20, 2);
 			/*****************************/
@@ -87,9 +90,10 @@ if (!class_exists('MPTBM_Woocommerce')) {
 		}
 
 		/**
-		 * Abort adding a cart item from woocommerce_add_cart_item_data. The classic cart turns the
-		 * exception into an error notice; the Store API answers 400 with this error code (a plain
-		 * Exception would come back as a 500 "unknown server error").
+		 * Abort adding a cart item from woocommerce_add_cart_item_data, or a Store API checkout from
+		 * woocommerce_store_api_checkout_order_processed. The classic cart turns the exception into
+		 * an error notice; the Store API answers 400 with this error code (a plain Exception would
+		 * come back as a 500 "unknown server error").
 		 *
 		 * @throws Exception Always (a Store API RouteException when WooCommerce has it).
 		 */
@@ -524,16 +528,53 @@ if (!class_exists('MPTBM_Woocommerce')) {
 			foreach ($items as $values) {
 				$post_id = array_key_exists('mptbm_id', $values) ? $values['mptbm_id'] : 0;
 				if (get_post_type($post_id) == MPTBM_Function::get_cpt()) {
-					$force_single = get_post_meta($post_id, 'mptbm_enable_inventory', true) !== 'yes';
-					$trip_duration = max(absint($values['mptbm_duration'] ?? 0), (int) round((float) ($values['mptbm_fixed_hours'] ?? 0) * HOUR_IN_SECONDS));
-					$return_datetime = trim((string) ($values['mptbm_return_target_date'] ?? '') . ' ' . (string) ($values['mptbm_return_target_time'] ?? ''));
-					$available = MPTBM_Function::get_available_quantity($post_id, $values['mptbm_date'] ?? '', '', $force_single, $trip_duration, $return_datetime);
-					if ($available < absint($values['mptbm_transport_quantity'] ?? 1)) {
+					if (!$this->cart_line_is_available($values, $post_id)) {
 						wc_add_notice(__('The selected vehicle is no longer available for this time. Please choose another vehicle.', 'ecab-taxi-booking-manager'), 'error');
 					}
 					do_action('mptbm_validate_cart_item', $values, $post_id);
 				}
 			}
+		}
+
+		/**
+		 * Store API twin of after_checkout_validation(). WooCommerce runs this before it creates
+		 * or pays the order, so a vehicle booked by someone else since it was added to the cart is
+		 * refused here, as on the classic checkout, instead of reaching checkout_order_processed().
+		 *
+		 * @param WP_Error     $errors Errors to add to.
+		 * @param WC_Cart|null $cart   Cart being checked out.
+		 */
+		public function store_api_cart_errors($errors, $cart = null)
+		{
+			if (!is_wp_error($errors)) {
+				return;
+			}
+			if (!$cart instanceof WC_Cart) {
+				$cart = function_exists('WC') ? WC()->cart : null;
+			}
+			if (!$cart instanceof WC_Cart) {
+				return;
+			}
+			foreach ($cart->get_cart() as $values) {
+				$post_id = absint($values['mptbm_id'] ?? 0);
+				if ($post_id && get_post_type($post_id) === MPTBM_Function::get_cpt() && !$this->cart_line_is_available($values, $post_id)) {
+					$errors->add('mptbm_vehicle_unavailable', __('The selected vehicle is no longer available for this time. Please choose another vehicle.', 'ecab-taxi-booking-manager'));
+					return;
+				}
+			}
+		}
+
+		/**
+		 * Whether a booking line's vehicle is still free for its trip, by the same rule
+		 * add_cpt_data() applies when the booking is written.
+		 */
+		private function cart_line_is_available(array $values, $post_id): bool
+		{
+			$force_single = get_post_meta($post_id, 'mptbm_enable_inventory', true) !== 'yes';
+			$trip_duration = max(absint($values['mptbm_duration'] ?? 0), (int) round((float) ($values['mptbm_fixed_hours'] ?? 0) * HOUR_IN_SECONDS));
+			$return_datetime = trim((string) ($values['mptbm_return_target_date'] ?? '') . ' ' . (string) ($values['mptbm_return_target_time'] ?? ''));
+			$available = MPTBM_Function::get_available_quantity($post_id, $values['mptbm_date'] ?? '', '', $force_single, $trip_duration, $return_datetime);
+			return $available >= absint($values['mptbm_transport_quantity'] ?? 1);
 		}
 
 
@@ -1025,6 +1066,13 @@ if (!class_exists('MPTBM_Woocommerce')) {
 							$booking_data = apply_filters('add_mptbm_booking_data', $data, $post_id);
 								$booking_id = self::add_cpt_data('mptbm_booking', $booking_data['mptbm_billing_name'], $booking_data);
 								if (!$booking_id) {
+									if (doing_action('woocommerce_store_api_checkout_order_processed')) {
+										// The Store API reads any non-payable status set here as "no payment
+										// needed" and marks the order paid without charging. Stop the checkout
+										// instead: the order stays pending and unpaid, the shopper sees why.
+										$order->add_order_note(__('Vehicle inventory changed during checkout; the checkout was stopped before payment.', 'ecab-taxi-booking-manager'));
+										$this->refuse_cart_item(new WP_Error('mptbm_vehicle_unavailable', __('The selected vehicle is no longer available for this time. Please choose another vehicle.', 'ecab-taxi-booking-manager')));
+									}
 									$order->update_status('on-hold', __('Vehicle inventory changed during checkout; manual review is required.', 'ecab-taxi-booking-manager'));
 									continue;
 								}
