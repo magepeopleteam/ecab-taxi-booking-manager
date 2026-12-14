@@ -56,7 +56,7 @@ if (!class_exists('MPTBM_Settings_Global')) {
 		public function global_settings_menu()
 		{
 			$cpt = MPTBM_Function::get_cpt();
-			add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Settings', 'ecab-taxi-booking-manager'), esc_html__('Settings', 'ecab-taxi-booking-manager'), 'manage_options', 'mptbm_settings_page', array($this, 'settings_page'));
+			add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Settings', 'ecab-taxi-booking-manager'), esc_html__('Settings', 'ecab-taxi-booking-manager'), MPTBM_Permissions::cap('settings'), 'mptbm_settings_page', array($this, 'settings_page'));
 		}
 		public function settings_page()
 		{

@@ -16,7 +16,7 @@ if (!class_exists('MPTBM_Guideline')) {
 		public function guideline_menu()
 		{
 			$cpt = MPTBM_Function::get_cpt();
-			add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Guideline', 'ecab-taxi-booking-manager'), '<span>' . esc_html__('Guideline', 'ecab-taxi-booking-manager') . '</span>', 'manage_options', 'mptbm_guideline_page', array($this, 'guideline_page'));
+			add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Guideline', 'ecab-taxi-booking-manager'), '<span>' . esc_html__('Guideline', 'ecab-taxi-booking-manager') . '</span>', MPTBM_Permissions::cap('settings'), 'mptbm_guideline_page', array($this, 'guideline_page'));
 		}
 		public function guideline_page()
 		{

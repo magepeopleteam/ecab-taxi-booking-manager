@@ -47,6 +47,7 @@ if (!class_exists('MPTBM_Dependencies')) {
         }
 		private function load_file(): void
 		{
+			require_once MPTBM_PLUGIN_DIR . '/inc/MPTBM_Permissions.php';
 			require_once MPTBM_PLUGIN_DIR . '/inc/MPTBM_Function.php';
 			require_once MPTBM_PLUGIN_DIR . '/inc/MPTBM_Payment_Status_Checker.php';
 			require_once MPTBM_PLUGIN_DIR . '/inc/MPTBM_Booking_Mode.php';

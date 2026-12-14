@@ -340,7 +340,7 @@ if ( ! class_exists('MPTBM_Right_Side_Content_Settings') ) {
                 ]);
             }
 
-            if (!current_user_can('manage_options')) {
+            if (!MPTBM_Permissions::can('vehicles')) {
                 wp_send_json_error([
                     'message' => 'Permission denied'
                 ]);
@@ -401,7 +401,7 @@ if ( ! class_exists('MPTBM_Right_Side_Content_Settings') ) {
                 wp_send_json_error(['message' => 'Security check failed']);
             }
 
-            if (!current_user_can('manage_options')) {
+            if (!MPTBM_Permissions::can('vehicles')) {
                 wp_send_json_error(['message' => 'Permission denied']);
             }
 
@@ -476,7 +476,7 @@ if ( ! class_exists('MPTBM_Right_Side_Content_Settings') ) {
                 wp_send_json_error(['message' => 'Security check failed']);
             }
 
-            if (!current_user_can('manage_options')) {
+            if (!MPTBM_Permissions::can('vehicles')) {
                 wp_send_json_error(['message' => 'Permission denied']);
             }
             $cat_id = isset($_POST['category_id']) ? sanitize_text_field(wp_unslash($_POST['category_id'])) : '';
@@ -609,7 +609,7 @@ if ( ! class_exists('MPTBM_Right_Side_Content_Settings') ) {
                 wp_send_json_error(['message' => 'Security failed']);
             }
 
-            if (!current_user_can('manage_options')) {
+            if (!MPTBM_Permissions::can('vehicles')) {
                 wp_send_json_error(['message' => 'Permission denied'], 403);
             }
 
@@ -643,7 +643,7 @@ if ( ! class_exists('MPTBM_Right_Side_Content_Settings') ) {
                 wp_send_json_error(['message' => 'Security failed']);
             }
 
-            if (!current_user_can('manage_options')) {
+            if (!MPTBM_Permissions::can('vehicles')) {
                 wp_send_json_error(['message' => 'Permission denied'], 403);
             }
 

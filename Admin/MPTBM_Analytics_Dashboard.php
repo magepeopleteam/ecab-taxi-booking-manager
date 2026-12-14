@@ -25,7 +25,7 @@ if (!class_exists('MPTBM_Analytics_Dashboard')) {
                 'edit.php?post_type=' . $cpt,
                 esc_html__('Analytics Dashboard', 'ecab-taxi-booking-manager'),
                 '<span style="color:#00c853">' . esc_html__('Analytics Dashboard', 'ecab-taxi-booking-manager') . '</span>',
-                'manage_options',
+                MPTBM_Permissions::cap('reports'),
                 'mptbm_analytics_dashboard',
                 array($this, 'analytics_dashboard_page')
             );
@@ -288,7 +288,7 @@ if (!class_exists('MPTBM_Analytics_Dashboard')) {
                 wp_die();
             }
             // Same capability as the Analytics Dashboard screen that issues the nonce.
-            if (!current_user_can('manage_options')) {
+            if (!MPTBM_Permissions::can('reports')) {
                 wp_send_json_error(array('message' => esc_html__('You do not have permission to view analytics.', 'ecab-taxi-booking-manager')), 403);
                 wp_die();
             }

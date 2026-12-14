@@ -64,7 +64,7 @@
 					'edit.php?post_type=' . $this->get_cpt(),
 					__( 'Bookings', 'ecab-taxi-booking-manager' ),
 					__( 'Bookings', 'ecab-taxi-booking-manager' ),
-					'manage_options',
+					MPTBM_Permissions::cap('bookings'),
 					'mptbm_bookings',
 					array( $this, 'render_page' )
 				);
@@ -156,7 +156,7 @@
 					// Defense in depth: when Pro is active it owns deletion.
 					wp_send_json_error( array( 'message' => __( 'Handled by Pro.', 'ecab-taxi-booking-manager' ) ), 400 );
 				}
-				if ( ! current_user_can( 'manage_options' ) ) {
+				if ( ! MPTBM_Permissions::can('bookings') ) {
 					wp_send_json_error( array( 'message' => __( 'Unauthorized', 'ecab-taxi-booking-manager' ) ), 403 );
 				}
 				$id = isset( $_POST['booking_id'] ) ? absint( $_POST['booking_id'] ) : 0;
@@ -205,7 +205,7 @@
 			}
 
 			public function render_page() {
-				if ( ! current_user_can( 'manage_options' ) ) {
+				if ( ! MPTBM_Permissions::can('bookings') ) {
 					return;
 				}
 

@@ -143,7 +143,7 @@ if (!class_exists('MPTBM_Dummy_Import')) {
 		public function ajax_import_dummy_data(): void
 		{
 			check_ajax_referer('mptbm_import_dummy', 'nonce');
-			if (!current_user_can('manage_options')) {
+			if (!MPTBM_Permissions::can('settings')) {
 				wp_send_json_error(array('message' => __('Permission denied.', 'ecab-taxi-booking-manager')));
 			}
 			if (function_exists('wp_raise_memory_limit')) {

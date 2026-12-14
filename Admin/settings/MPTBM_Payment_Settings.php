@@ -1694,7 +1694,7 @@
 			/** AJAX: save a single gateway's settings (real-time from its modal). */
 			public function ajax_save_gateway_settings() {
 				check_ajax_referer( 'mptbm_save_gateway', 'nonce' );
-				if ( ! current_user_can( 'manage_options' ) ) {
+				if ( ! MPTBM_Permissions::can('settings') ) {
 					wp_send_json_error( __( 'Permission denied.', 'ecab-taxi-booking-manager' ) );
 				}
 
@@ -1738,7 +1738,7 @@
 			/** AJAX: save the Booking Mode selector (real-time, no page reload). */
 			public function ajax_save_booking_mode() {
 				check_ajax_referer( 'mptbm_save_booking_mode', 'nonce' );
-				if ( ! current_user_can( 'manage_options' ) ) {
+				if ( ! MPTBM_Permissions::can('settings') ) {
 					wp_send_json_error( __( 'Permission denied.', 'ecab-taxi-booking-manager' ) );
 				}
 				if ( ! class_exists( 'MPTBM_Booking_Mode' ) || 'both' !== MPTBM_Booking_Mode::availability() ) {

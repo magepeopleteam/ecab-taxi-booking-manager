@@ -18,7 +18,7 @@ if (!class_exists('MPTBM_App_Notifications')) {
 
 		public function menu(): void {
 			$cpt = MPTBM_Function::get_cpt();
-			add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('App Notifications', 'ecab-taxi-booking-manager'), esc_html__('App Notifications', 'ecab-taxi-booking-manager'), 'manage_options', self::PAGE, array($this, 'page'));
+			add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('App Notifications', 'ecab-taxi-booking-manager'), esc_html__('App Notifications', 'ecab-taxi-booking-manager'), MPTBM_Permissions::cap('settings'), self::PAGE, array($this, 'page'));
 		}
 
 		private function page_url(array $args = array()): string {
@@ -26,7 +26,7 @@ if (!class_exists('MPTBM_App_Notifications')) {
 		}
 
 		public function handle_send(): void {
-			if (!current_user_can('manage_options')) {
+			if (!MPTBM_Permissions::can('settings')) {
 				wp_die(esc_html__('You are not allowed to do this.', 'ecab-taxi-booking-manager'), 403);
 			}
 			check_admin_referer(self::ACTION);
@@ -54,7 +54,7 @@ if (!class_exists('MPTBM_App_Notifications')) {
 		}
 
 		public function page(): void {
-			if (!current_user_can('manage_options')) {
+			if (!MPTBM_Permissions::can('settings')) {
 				return;
 			}
 			wp_enqueue_media();
