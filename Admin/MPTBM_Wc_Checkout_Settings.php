@@ -68,7 +68,7 @@
 				<?php
 			}
 			public function mptbm_save_checkout_fields_settings() {
-				if (!current_user_can('administrator')) {
+				if (!MPTBM_Permissions::can('settings')) {
 					wp_die(esc_html__('You do not have sufficient permissions to access this page.'));
 				}
 				$action = isset($_POST['action']) ? sanitize_text_field($_POST['action']) : null;

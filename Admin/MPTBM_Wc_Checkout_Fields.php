@@ -30,7 +30,7 @@
 					return;
 				}
 				// Check if user is logged in and has the correct capability
-				if ( !current_user_can( 'manage_options' ) ) {
+				if ( !MPTBM_Permissions::can('settings') ) {
 					wp_send_json_error( array( 'message' => 'Unauthorized action' ), 403 );
 					wp_die();
 				}
@@ -95,10 +95,10 @@
 			}
 			public function checkout_menu() {
 				$cpt = MPTBM_Function::get_cpt();
-				add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Checkout Fields', 'ecab-taxi-booking-manager'), esc_html__('Checkout Fields', 'ecab-taxi-booking-manager'), 'manage_options', 'mptbm_wc_checkout_fields', array($this, 'wc_checkout_fields'));
+				add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Checkout Fields', 'ecab-taxi-booking-manager'), esc_html__('Checkout Fields', 'ecab-taxi-booking-manager'), MPTBM_Permissions::cap('settings'), 'mptbm_wc_checkout_fields', array($this, 'wc_checkout_fields'));
 			}
 			public function wc_checkout_fields() {
-				if (!current_user_can('administrator')) {
+				if (!MPTBM_Permissions::can('settings')) {
 					wp_die(esc_html__('You do not have sufficient permissions to access this page.'));
 				}
 				

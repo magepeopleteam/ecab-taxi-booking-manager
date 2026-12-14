@@ -32,7 +32,7 @@ if (!class_exists('MPTBM_Pro_Features_Page')) {
                 'edit.php?post_type=' . $cpt,
                 esc_html__('Pro Features', 'ecab-taxi-booking-manager'),
                 '<span>' . esc_html__('Pro Features', 'ecab-taxi-booking-manager') . '</span>',
-                'manage_options',
+                MPTBM_Permissions::cap('settings'),
                 'mptbm_pro_features_page',
                 array($this, 'render_page')
             );

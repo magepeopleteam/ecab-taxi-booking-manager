@@ -593,7 +593,7 @@
 				// A booking is readable with its PIN, or by the account that placed it.
 				$owner_id   = absint(get_post_meta($booking_id, 'mptbm_user_id', true));
 				$is_owner   = $owner_id && get_current_user_id() === $owner_id;
-				if (!MPTBM_Function::verify_booking_access_token($booking_id, $token) && !$is_owner && !current_user_can('manage_options')) {
+				if (!MPTBM_Function::verify_booking_access_token($booking_id, $token) && !$is_owner && !MPTBM_Permissions::can('bookings')) {
 					return '<p>' . esc_html__('This booking could not be verified.', 'ecab-taxi-booking-manager') . '</p>';
 				}
 

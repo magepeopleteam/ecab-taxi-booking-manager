@@ -39,7 +39,7 @@
 			}
 			public function status_menu() {
 				$cpt = MPTBM_Function::get_cpt();
-				add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Status', 'ecab-taxi-booking-manager'), '<span style="color:yellow">' . esc_html__('Status', 'ecab-taxi-booking-manager') . '</span>', 'manage_options', 'mptbm_status_page', array($this, 'status_page'));
+				add_submenu_page('edit.php?post_type=' . $cpt, esc_html__('Status', 'ecab-taxi-booking-manager'), '<span style="color:yellow">' . esc_html__('Status', 'ecab-taxi-booking-manager') . '</span>', MPTBM_Permissions::cap('settings'), 'mptbm_status_page', array($this, 'status_page'));
 			}
 
 			/**

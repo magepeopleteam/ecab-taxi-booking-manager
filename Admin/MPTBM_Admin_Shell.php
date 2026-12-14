@@ -273,7 +273,35 @@ if (!class_exists('MPTBM_Admin_Shell')) {
                 ];
             }
 
-            return $items;
+            return self::visible_items($items);
+        }
+
+        /**
+         * Only the items the current user can open (eCab Roles & Permissions). An item may name
+         * its capability in 'cap'; otherwise a page item uses the capability its page was
+         * registered with (WordPress has already dropped pages this user cannot open, so an
+         * unknown page is hidden), and the vehicle post-type and taxonomy screens use the
+         * Vehicles & Pricing area.
+         */
+        public static function visible_items(array $items): array {
+            global $submenu;
+            $page_caps = [];
+            foreach ((array) ($submenu['edit.php?post_type=' . MPTBM_Function::get_cpt()] ?? []) as $entry) {
+                if (isset($entry[1], $entry[2]) && is_string($entry[2])) {
+                    $page_caps[$entry[2]] = (string) $entry[1];
+                }
+            }
+            return array_values(array_filter($items, static function ($item) use ($page_caps) {
+                if (isset($item['cap']) && is_string($item['cap']) && '' !== $item['cap']) {
+                    return current_user_can($item['cap']);
+                }
+                parse_str((string) wp_parse_url((string) ($item['link'] ?? ''), PHP_URL_QUERY), $query);
+                $page = isset($query['page']) ? (string) $query['page'] : '';
+                if ('' !== $page) {
+                    return isset($page_caps[$page]) && current_user_can($page_caps[$page]);
+                }
+                return MPTBM_Permissions::can(MPTBM_Permissions::VEHICLES);
+            }));
         }
 
         // Shared by render_shell_open() (flex layout, dashboard pages) and

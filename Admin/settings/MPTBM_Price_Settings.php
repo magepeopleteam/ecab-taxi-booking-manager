@@ -917,7 +917,7 @@ if (!class_exists('MPTBM_Price_Settings')) {
 				return; // Exit if nonce is invalid
 			}
 			if (get_post_type($post_id) == MPTBM_Function::get_cpt()) {
-				if (isset($_POST['mptbm_initial_price']) && !is_serialized($_POST['mptbm_initial_price']) && current_user_can('manage_options')) {
+				if (isset($_POST['mptbm_initial_price']) && !is_serialized($_POST['mptbm_initial_price']) && MPTBM_Permissions::can('vehicles')) {
 					$initial_price = filter_var($_POST['mptbm_initial_price'], FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
 					update_post_meta($post_id, 'mptbm_initial_price', $initial_price);
 				}

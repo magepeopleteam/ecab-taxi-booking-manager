@@ -38,7 +38,7 @@ class MPTBM_Transportation
             'edit.php?post_type=mptbm_rent',
             'Transportation Lists',
             'Transportation Lists',
-            'manage_options',
+            MPTBM_Permissions::cap('vehicles'),
             'mptbm_transportation_lists',
             array($this, 'mptbm_transportation_lists_page')
         );

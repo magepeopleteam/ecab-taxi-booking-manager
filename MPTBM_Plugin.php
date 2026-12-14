@@ -334,10 +334,16 @@ if (!class_exists('MPTBM_Plugin')) {
 		{
 			global $wpdb;
 			wp_clear_scheduled_hook('mptbm_cleanup_api_logs');
-			foreach (array('administrator', 'shop_manager') as $role_name) {
-				$role = get_role($role_name);
-				if ($role) {
-					$role->remove_cap('manage_mptbm_transportation');
+			// Every eCab area capability, from every role it was granted to.
+			if (!class_exists('MPTBM_Permissions')) {
+				require_once __DIR__ . '/inc/MPTBM_Permissions.php';
+			}
+			$caps = MPTBM_Permissions::all_caps();
+			foreach (wp_roles()->role_objects as $role) {
+				foreach ($caps as $cap) {
+					if ($role->has_cap($cap)) {
+						$role->remove_cap($cap);
+					}
 				}
 			}
 			delete_option('mptbm_security_capabilities_version');
