@@ -1258,6 +1258,65 @@ if (!class_exists('MPTBM_Function')) {
 			return null;
 		}
 
+		/**
+		 * Price of the Fixed Map route override row (Zone To Location or Zone To Zone, whichever the
+		 * vehicle uses) that a trip from $pickup_coords to $dropoff_coords matches, or null when no row
+		 * matches or a coordinate is missing. Rows are directional: swap the arguments for the way back.
+		 *
+		 * @param int        $post_id        Transportation post.
+		 * @param array|null $pickup_coords  ['latitude' => .., 'longitude' => ..].
+		 * @param array|null $dropoff_coords ['latitude' => .., 'longitude' => ..].
+		 * @return float|null
+		 */
+		private static function fixed_map_override_price($post_id, $pickup_coords, $dropoff_coords)
+		{
+			$pickup_lat  = $pickup_coords['latitude'] ?? null;
+			$pickup_lng  = $pickup_coords['longitude'] ?? null;
+			$dropoff_lat = $dropoff_coords['latitude'] ?? null;
+			$dropoff_lng = $dropoff_coords['longitude'] ?? null;
+			if (!$pickup_lat || !$pickup_lng || !$dropoff_lat || !$dropoff_lng) {
+				return null;
+			}
+			$pickup  = array('lat' => $pickup_lat, 'lng' => $pickup_lng);
+			$dropoff = array('lat' => $dropoff_lat, 'lng' => $dropoff_lng);
+
+			if ('zone_to_location' === MP_Global_Function::get_post_info($post_id, 'mptbm_operation_area_fixed_map_type', 'zone_to_location')) {
+				$rows = MP_Global_Function::get_post_info($post_id, 'mptbm_fixed_map_route_price_info', array());
+				if (empty($rows) || !is_array($rows)) {
+					return null;
+				}
+				// Exact Location-to-Location rows take priority over rows involving a broader
+				// Operation Area: a location's 1km radius sits inside its own operation area's
+				// polygon, so an area-based row earlier in the (arbitrarily ordered) saved list
+				// would otherwise win the match before the more specific location row is reached.
+				$location_rows = array();
+				$area_rows     = array();
+				foreach ($rows as $row) {
+					$start_location = $row['start_location'] ?? '';
+					$end_location   = $row['end_location'] ?? '';
+					if (strpos($start_location, 'term_') === 0 && strpos($end_location, 'term_') === 0) {
+						$location_rows[] = $row;
+					} else {
+						$area_rows[] = $row;
+					}
+				}
+				$rows = array_merge($location_rows, $area_rows);
+			} else {
+				$rows = MP_Global_Function::get_post_info($post_id, 'mptbm_fixed_map_area_to_area_price_info', array());
+				if (empty($rows) || !is_array($rows)) {
+					return null;
+				}
+			}
+
+			foreach ($rows as $row) {
+				if (self::is_point_in_fixed_zone($row['start_location'] ?? '', $pickup)
+					&& self::is_point_in_fixed_zone($row['end_location'] ?? '', $dropoff)) {
+					return (float) ($row['price'] ?? 0);
+				}
+			}
+			return null;
+		}
+
 		public static function get_price($post_id, $distance = 1000, $duration = 3600, $start_place = '', $destination_place = '', $waiting_time = 0, $two_way = 1, $fixed_time = 0, $end_coords = null, $pickup_coords_hint = null, $dropoff_coords_hint = null)
 		{
 			$price = 0;
@@ -1312,6 +1371,10 @@ if (!class_exists('MPTBM_Function')) {
 			}
 
 			$price = 0.0;  // Initialize price as a float
+			// Price of the way back when the vehicle prices it from its own directional route row
+			// (manual route, Combined Pricing manual route or Fixed Map override, e.g. Heathrow ->
+			// Bath). Null keeps the long-standing rule that a return costs the outward leg twice.
+			$return_leg_price = null;
 
 			// If tier price is available, use it as the base price
 			if ($tier_price !== false) {
@@ -1361,6 +1424,13 @@ if (!class_exists('MPTBM_Function')) {
 				if (null !== $inclusive_route_price) {
 					$price = $inclusive_route_price;
 					self::$fixed_route_matches[(int) $post_id] = true;
+					if ($two_way > 1) {
+						$return_leg_price = self::inclusive_manual_route_price(
+							$post_id,
+							$dropoff_coords_hint ?: ($search_context['end_coords'] ?? null),
+							$pickup_coords_hint ?: ($search_context['start_coords'] ?? null)
+						);
+					}
 				} elseif ($price_based == 'inclusive' && $original_price_based == 'dynamic') {
 					$hour_price = (float) MP_Global_Function::get_post_info($post_id, 'mptbm_hour_price');
 					$km_price = (float) MP_Global_Function::get_post_info($post_id, 'mptbm_km_price');
@@ -1447,11 +1517,6 @@ if (!class_exists('MPTBM_Function')) {
 					$km_price = (float) MP_Global_Function::get_post_info($post_id, 'mptbm_km_price');
 					$price = $km_price * self::distance_in_unit($distance);
 				} elseif (($price_based == 'inclusive' || $price_based == 'fixed_distance' || $price_based == 'fixed_map') && ($original_price_based == 'fixed_distance' || $original_price_based == 'fixed_map')) {
-					$fixed_zone_prices = MP_Global_Function::get_post_info($post_id, 'mptbm_fixed_map_route_price_info', []);
-
-					$fixed_map_area_to_area_price_info = MP_Global_Function::get_post_info($post_id, 'mptbm_fixed_map_area_to_area_price_info', []);
-					$operation_area_fixed_map_type = MP_Global_Function::get_post_info($post_id, 'mptbm_operation_area_fixed_map_type', 'zone_to_location');
-
 					$found_zone_price = false;
 
 					// Prefer coordinates handed straight from the current request
@@ -1465,79 +1530,16 @@ if (!class_exists('MPTBM_Function')) {
 					$effective_start_coords = $pickup_coords_hint ?: ($search_context['start_coords'] ?? null);
 					$effective_end_coords = $dropoff_coords_hint ?: ($search_context['end_coords'] ?? null);
 
-                    if( $operation_area_fixed_map_type === 'zone_to_location' ){
-                        if (!empty($fixed_zone_prices) && is_array($fixed_zone_prices)) {
-							$pickup_lat = $effective_start_coords['latitude'] ?? null;
-							$pickup_lng = $effective_start_coords['longitude'] ?? null;
-							$dropoff_lat = $effective_end_coords['latitude'] ?? null;
-							$dropoff_lng = $effective_end_coords['longitude'] ?? null;
-
-                            if ($pickup_lat && $pickup_lng && $dropoff_lat && $dropoff_lng) {
-                                $pickup_coords = ['lat' => $pickup_lat, 'lng' => $pickup_lng];
-                                $dropoff_coords = ['lat' => $dropoff_lat, 'lng' => $dropoff_lng];
-
-                                // Exact Location-to-Location rows take priority over rows
-                                // involving a broader Operation Area: a location's 1km radius
-                                // sits inside its own operation area's polygon, so an
-                                // area-based row earlier in the (arbitrarily ordered) saved
-                                // list would otherwise win the match before the more specific
-                                // location row is ever reached.
-                                $location_rows = [];
-                                $area_rows = [];
-                                foreach ($fixed_zone_prices as $fixed_zone_price) {
-                                    $start_location = $fixed_zone_price['start_location'] ?? '';
-                                    $end_location = $fixed_zone_price['end_location'] ?? '';
-                                    if (strpos($start_location, 'term_') === 0 && strpos($end_location, 'term_') === 0) {
-                                        $location_rows[] = $fixed_zone_price;
-                                    } else {
-                                        $area_rows[] = $fixed_zone_price;
-                                    }
-                                }
-
-                                foreach (array_merge($location_rows, $area_rows) as $fixed_zone_price) {
-                                    $start_location = $fixed_zone_price['start_location'] ?? '';
-                                    $end_location = $fixed_zone_price['end_location'] ?? '';
-
-                                    $start_match = self::is_point_in_fixed_zone($start_location, $pickup_coords);
-                                    $end_match = self::is_point_in_fixed_zone($end_location, $dropoff_coords);
-
-                                    if ($start_match && $end_match) {
-                                        $price = (float) ($fixed_zone_price['price'] ?? 0);
-                                        $found_zone_price = true;
-										self::$fixed_route_matches[(int) $post_id] = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }else{
-                        if (!empty($fixed_map_area_to_area_price_info) && is_array($fixed_map_area_to_area_price_info)) {
-							$area_to_area_pickup_lat = $effective_start_coords['latitude'] ?? null;
-							$area_to_area_pickup_lng = $effective_start_coords['longitude'] ?? null;
-							$area_to_area_dropoff_lat = $effective_end_coords['latitude'] ?? null;
-							$area_to_area_dropoff_lng = $effective_end_coords['longitude'] ?? null;
-
-                            if ($area_to_area_pickup_lat && $area_to_area_pickup_lng && $area_to_area_dropoff_lat && $area_to_area_dropoff_lng) {
-                                $area_to_area_pickup_coords = ['lat' => $area_to_area_pickup_lat, 'lng' => $area_to_area_pickup_lng];
-                                $area_to_area_dropoff_coords = ['lat' => $area_to_area_dropoff_lat, 'lng' => $area_to_area_dropoff_lng];
-
-                                foreach ($fixed_map_area_to_area_price_info as $fixed_map_area_to_area_price) {
-                                    $area_to_area_start_location = $fixed_map_area_to_area_price['start_location'] ?? '';
-                                    $area_to_area_end_location = $fixed_map_area_to_area_price['end_location'] ?? '';
-
-                                    $area_to_area_start_match = self::is_point_in_fixed_zone($area_to_area_start_location, $area_to_area_pickup_coords);
-                                    $area_to_area_end_match = self::is_point_in_fixed_zone($area_to_area_end_location, $area_to_area_dropoff_coords);
-
-                                    if ($area_to_area_start_match && $area_to_area_end_match ) {
-                                        $price = (float) ($fixed_map_area_to_area_price['price'] ?? 0);
-                                        $found_zone_price = true;
-										self::$fixed_route_matches[(int) $post_id] = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
+					$override_price = self::fixed_map_override_price($post_id, $effective_start_coords, $effective_end_coords);
+					if (null !== $override_price) {
+						$price = $override_price;
+						$found_zone_price = true;
+						self::$fixed_route_matches[(int) $post_id] = true;
+						if ($two_way > 1) {
+							// The way back is its own override row (e.g. Heathrow -> Bath).
+							$return_leg_price = self::fixed_map_override_price($post_id, $effective_end_coords, $effective_start_coords);
+						}
+					}
 
 
 					if (!$found_zone_price) {
@@ -1636,14 +1638,24 @@ if (!class_exists('MPTBM_Function')) {
 					$term_prices = MP_Global_Function::get_post_info($post_id, 'mptbm_terms_price_info', []);
 					$manual_prices = array_merge($manual_prices, $term_prices);
 
+					$manual_route_found = false;
 					if (sizeof($manual_prices) > 0) {
 						foreach ($manual_prices as $manual_price) {
 							$start_location = array_key_exists('start_location', $manual_price) ? $manual_price['start_location'] : '';
 							$end_location = array_key_exists('end_location', $manual_price) ? $manual_price['end_location'] : '';
 							if ($start_place == $start_location && $destination_place == $end_location) {
 								$price = (float) ($manual_price['price'] ?? 0);
+								$manual_route_found = true;
+							}
+							// The way back of a return trip is the reverse route row, when one is set.
+							if ($two_way > 1 && $start_place == $end_location && $destination_place == $start_location) {
+								$return_leg_price = (float) ($manual_price['price'] ?? 0);
 							}
 						}
+					}
+					if (!$manual_route_found) {
+						// No outward route: never price a trip from its way back alone.
+						$return_leg_price = null;
 					}
 				}
 				elseif (trim($price_based) == 'fixed_route') {
@@ -1673,12 +1685,34 @@ if (!class_exists('MPTBM_Function')) {
 					return false;
 				}
 
-				if ($initial_price > 0) {
-					$price += $initial_price;
+				// A reverse route row without a price never makes the way back free: charge the
+				// outward leg twice as before.
+				if (null !== $return_leg_price && ($two_way <= 1 || $return_leg_price <= 0)) {
+					$return_leg_price = null;
 				}
 
+				if ($initial_price > 0) {
+					$price += $initial_price;
+					if (null !== $return_leg_price) {
+						$return_leg_price += $initial_price;
+					}
+				}
+
+				if (null !== $return_leg_price) {
+					// Return trip on a directional fixed route: each leg is its own route price, each
+					// with its own floor (Minimum Price out, Return Minimum Price back - or Minimum
+					// Price when no return minimum is set).
+					if ($min_price > 0 && $min_price > $price) {
+						$price = $min_price;
+					}
+					$return_floor = (is_numeric($return_min_price) && (float) $return_min_price > 0) ? (float) $return_min_price : $min_price;
+					if ($return_floor > 0 && $return_floor > $return_leg_price) {
+						$return_leg_price = $return_floor;
+					}
+					$price += $return_leg_price;
+				}
 				// Only apply minimum price if we're not in a fixed_hourly to distance conversion
-				if ($min_price > 0 && $min_price > $price && !($original_price_based == 'fixed_hourly' && $price_based == 'distance')) {
+				elseif ($min_price > 0 && $min_price > $price && !($original_price_based == 'fixed_hourly' && $price_based == 'distance')) {
 					$price = $min_price;
 
 					if ($return_min_price > 0 && $two_way > 1) {
