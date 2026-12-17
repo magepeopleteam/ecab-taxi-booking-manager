@@ -4514,7 +4514,8 @@ function mptbm_calculate_base_distances(settings, pickup, dropoff, callback) {
                 let quantityInput = parent.find(`.mp_quantity_input[data-post-id="${post_id}"]`);
                 let quantityVal = quantityInput.length ? parseInt(quantityInput.val()) || 1 : 1;
 
-                target_summary.find('.mptbm_product_name').html(transport_name);
+                // data-transport-name can also come from post content: plain text only.
+                target_summary.find('.mptbm_product_name').text(transport_name || '');
 
                 let customMessage = $this.closest('.mptbm_booking_item').find('.mptbm-custom-price-message').html();
                 if (customMessage) {
