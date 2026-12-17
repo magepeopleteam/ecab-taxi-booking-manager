@@ -47,6 +47,7 @@ $mptbm_stoppage_badge_labels = [
 						data-image="<?php echo esc_url($mptbm_stop['image_url']); ?>"
 						data-gallery="<?php echo esc_attr(wp_json_encode($mptbm_stop['gallery'])); ?>"
 						data-badge="<?php echo esc_attr($mptbm_stop['badge']); ?>">
+					<template data-stoppage-description><?php echo wp_kses_post($mptbm_stop['description']); ?></template>
 						<button type="button" class="mptbm_stoppage_card_media" data-stoppage-details-trigger
 							<?php echo $mptbm_stop['image_url'] ? 'style="background-image:url(' . esc_url($mptbm_stop['image_url']) . ')"' : ''; ?>>
 							<?php if (!empty($mptbm_stop['badge']) && isset($mptbm_stoppage_badge_labels[$mptbm_stop['badge']])) : ?>

@@ -128,9 +128,22 @@
 		var price = parseFloat($item.data('price')) || 0;
 		$detail.find('[data-stoppage-detail-price]').html(price > 0 ? mp_price_format(price) : mptbm_stoppages_i18n.free);
 
-		// Description can now contain rich HTML (admin uses wp_editor, sanitized
-		// server-side with wp_kses_post) - render it, don't print it as text.
-		$detail.find('[data-stoppage-detail-desc]').html($item.data('description') || '');
+		// Description can contain rich HTML (admin uses wp_editor, sanitized
+		// server-side with wp_kses_post). The template prints that HTML into a
+		// <template data-stoppage-description> inside the item, and its nodes are
+		// copied here. The data-description attribute is never inserted as HTML:
+		// post content can carry the same data-* markup, and WordPress keeps encoded
+		// tags inside data-* values. Markup without the <template> (an older theme
+		// override) falls back to the description's text, parsed inertly.
+		var $desc = $detail.find('[data-stoppage-detail-desc]').empty();
+		var descSource = $item.find('template[data-stoppage-description]').get(0);
+		if (descSource && descSource.content) {
+			$desc.append(document.importNode(descSource.content, true));
+		} else {
+			var rawDesc = String($item.data('description') || '');
+			var descDoc = rawDesc ? new DOMParser().parseFromString(rawDesc, 'text/html') : null;
+			$desc.text(descDoc && descDoc.body ? descDoc.body.textContent : '');
+		}
 
 		var $addBtn = $detail.find('[data-stoppage-detail-add]').data('target-id', $item.data('id'));
 		setDetailAddButton($addBtn, $item.hasClass('is-selected'));
