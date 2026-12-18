@@ -3672,23 +3672,31 @@ if (!class_exists('MPTBM_Function')) {
 		 * address_match_tolerance() of that point (or the point is inside a result's own area,
 		 * e.g. an airport or a district).
 		 *
-		 * @param string $label  The place name the booking will show.
-		 * @param mixed  $coords Coordinates in any shape normalize_coordinates() accepts.
+		 * By default the geocoders are biased towards the posted point itself and any of their
+		 * results may match. Pass $near - the area the name was looked up in - to search near that
+		 * point instead and accept only each geocoder's best answer there, so that a name shared
+		 * by several places (two "Victoria Station"s) matches the one that area finds, not
+		 * whichever one the posted point happens to sit on.
+		 *
+		 * @param string     $label  The place name the booking will show.
+		 * @param mixed      $coords Coordinates in any shape normalize_coordinates() accepts.
+		 * @param mixed|null $near   Optional point to search near, in the same shapes.
 		 * @return array{verified: bool, reason: string, provider: string} reason is 'match',
 		 *         'no_match' (geocoded, but nowhere near), 'unavailable' (no geocoder answered),
 		 *         'no_label' or 'no_coords'.
 		 */
-		public static function verify_place_coordinates($label, $coords): array
+		public static function verify_place_coordinates($label, $coords, $near = null): array
 		{
 			// The same text the quote stores, so the name that is checked is the name that is booked.
 			$label  = self::plain_text($label);
 			$coords = self::normalize_coordinates($coords);
+			$near   = $near === null ? array() : self::normalize_coordinates($near);
 			if ($label === '') {
 				$result = array('verified' => false, 'reason' => 'no_label', 'provider' => '');
 			} elseif (!$coords) {
 				$result = array('verified' => false, 'reason' => 'no_coords', 'provider' => '');
 			} else {
-				$result = self::geocode_place_near($label, $coords);
+				$result = self::geocode_place_near($label, $coords, $near);
 			}
 
 			/**
@@ -3697,8 +3705,9 @@ if (!class_exists('MPTBM_Function')) {
 			 * @param array  $result Keys 'verified' (bool), 'reason', 'provider'.
 			 * @param string $label  Place name.
 			 * @param array  $coords Normalised coordinates (empty when none were posted).
+			 * @param array  $near   Normalised point the name was searched near (empty when none).
 			 */
-			$result = apply_filters('mptbm_verify_place_coordinates', $result, $label, $coords);
+			$result = apply_filters('mptbm_verify_place_coordinates', $result, $label, $coords, $near);
 			return array(
 				'verified' => !empty($result['verified']),
 				'reason'   => isset($result['reason']) ? (string) $result['reason'] : '',
@@ -3722,9 +3731,12 @@ if (!class_exists('MPTBM_Function')) {
 			return max(100.0, (float) apply_filters('mptbm_address_match_tolerance', 1500));
 		}
 
-		private static function geocode_place_near(string $label, array $coords): array
+		private static function geocode_place_near(string $label, array $coords, array $near = array()): array
 		{
-			$cache_key = 'mptbm_addr_' . md5(strtolower($label) . '|' . round($coords['latitude'], 4) . ',' . round($coords['longitude'], 4));
+			$cache_key = 'mptbm_addr_' . md5(strtolower($label) . '|' . round($coords['latitude'], 4) . ',' . round($coords['longitude'], 4)
+				. ($near ? '|' . round($near['latitude'], 2) . ',' . round($near['longitude'], 2) : ''));
+			// Where the geocoders are asked to look: the posted point unless the caller named an area.
+			$bias = $near ?: $coords;
 			$cached = get_transient($cache_key);
 			if (is_array($cached) && isset($cached['verified'], $cached['reason'])) {
 				return $cached;
@@ -3744,12 +3756,16 @@ if (!class_exists('MPTBM_Function')) {
 				if ($provider === 'photon-cache') {
 					$candidates = self::proxy_cached_candidates($label);
 				} else {
-					$candidates = $provider === 'google' ? self::google_geocode_candidates($label, $coords) : self::photon_geocode_candidates($label, $coords);
+					$candidates = $provider === 'google' ? self::google_geocode_candidates($label, $bias) : self::photon_geocode_candidates($label, $bias);
 				}
 				if ($candidates === null) {
 					continue;
 				}
 				$answered = $answered || $provider !== 'photon-cache';
+				if ($near) {
+					// Searching near an area: only the answer the geocoder ranks first there counts.
+					$candidates = array_slice($candidates, 0, 1);
+				}
 				foreach ($candidates as $candidate) {
 					if (self::point_matches_candidate($coords, $candidate, $tolerance)) {
 						$result = array('verified' => true, 'reason' => 'match', 'provider' => $provider);

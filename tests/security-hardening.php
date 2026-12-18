@@ -5,7 +5,8 @@
  * - The vehicle editor's save_post handler writes only for the editor's own submission (nonce + edit_post),
  *   only on vehicles; any other save of a vehicle keeps its switches.
  * - Analytics data needs the Analytics screen's capability, not just its nonce.
- * - The public geocode cache keeps the first coordinates stored for a place and caps writes per client.
+ * - The public geocode cache keeps the first coordinates stored for a place and caps writes per client
+ *   (whether a result matches its name is covered by tests/geocode-cache-verification.php).
  * - A vehicle's theme template is a file name inside templates/themes/, never a path out of it.
  *
  * Run with: wp --path=/var/www/html/magepeople eval-file wp-content/plugins/ecab-taxi-booking-manager/tests/security-hardening.php
@@ -116,6 +117,11 @@ try {
 	$_SERVER['REMOTE_ADDR'] = '203.0.113.' . wp_rand(100, 200);
 	delete_transient('mptbm_geocode_set_' . md5($_SERVER['REMOTE_ADDR']));
 	$nonce = wp_create_nonce('mptbm_geocode_cache');
+	// Every test place counts as matching its name here, without asking a geocoder.
+	$verified = static function () {
+		return array('verified' => true, 'reason' => 'match', 'provider' => 'test');
+	};
+	add_filter('mptbm_verify_place_coordinates', $verified);
 	$place = 'zzsec landmark ' . wp_generate_password(6, false);
 	$ajax('wp_ajax_nopriv_mptbm_geocode_cache_set', array('nonce' => $nonce, 'q' => $place, 'result_lat' => '23.81', 'result_lng' => '90.41'));
 	$ajax('wp_ajax_nopriv_mptbm_geocode_cache_set', array('nonce' => $nonce, 'q' => $place, 'result_lat' => '-33.86', 'result_lng' => '151.20'));
@@ -138,6 +144,7 @@ try {
 		delete_transient($key_method->invoke($deps, sanitize_text_field($name), null, null));
 	}
 	delete_transient('mptbm_geocode_set_' . md5($_SERVER['REMOTE_ADDR']));
+	remove_filter('mptbm_verify_place_coordinates', $verified);
 
 	// --- 4. Theme template of a vehicle -------------------------------------------------------------------
 	global $post;
