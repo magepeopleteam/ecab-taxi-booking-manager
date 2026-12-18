@@ -564,11 +564,14 @@ if (!class_exists('MPTBM_Dependencies')) {
 		 * same trip share one cache entry instead of fragmenting by exact
 		 * float coordinates, while still keeping genuinely different cities
 		 * (e.g. "Notre-Dame Cathedral" near Paris vs near Montreal) separate.
+		 *
+		 * 'v2': entries written before geocode_cache_set() verified what it
+		 * stores are no longer read, so any wrong one simply expires unused.
 		 */
 		private function geocode_cache_key($query, $bias_lat, $bias_lon) {
 			$rounded_lat = is_numeric($bias_lat) ? round((float) $bias_lat, 2) : '';
 			$rounded_lon = is_numeric($bias_lon) ? round((float) $bias_lon, 2) : '';
-			return 'mptbm_geocode_' . md5(strtolower($query) . '|' . $rounded_lat . '|' . $rounded_lon);
+			return 'mptbm_geocode_v2_' . md5(strtolower($query) . '|' . $rounded_lat . '|' . $rounded_lon);
 		}
 
 		/**
@@ -601,6 +604,14 @@ if (!class_exists('MPTBM_Dependencies')) {
 		 * google.maps.Geocoder() call) so every later visitor asking for the
 		 * same name near the same area gets it for free via the cache-get
 		 * above instead of triggering another billed Google call.
+		 *
+		 * The result arrives from an unauthenticated request, and whatever is
+		 * stored is served to every later visitor (stop markers, the fixed
+		 * route's endpoints, the service-area check), so it is only stored
+		 * once the server has matched it to the name itself, searching near
+		 * the same bias point the browser used. A result that cannot be
+		 * matched - or checked at all - is not stored; that browser keeps
+		 * using its own result and the next visitor simply looks it up again.
 		 */
 		public function geocode_cache_set() {
 			check_ajax_referer('mptbm_geocode_cache', 'nonce');
@@ -615,6 +626,10 @@ if (!class_exists('MPTBM_Dependencies')) {
 			}
 			$bias_lat = isset($_REQUEST['lat']) && is_numeric($_REQUEST['lat']) ? (float) $_REQUEST['lat'] : null;
 			$bias_lon = isset($_REQUEST['lon']) && is_numeric($_REQUEST['lon']) ? (float) $_REQUEST['lon'] : null;
+			if (($bias_lat !== null && ($bias_lat < -90 || $bias_lat > 90)) || ($bias_lon !== null && ($bias_lon < -180 || $bias_lon > 180))) {
+				wp_send_json_error('Invalid data');
+				return;
+			}
 
 			$cache_key = $this->geocode_cache_key($query, $bias_lat, $bias_lon);
 			// Anyone can call this, so an entry is written once and never replaced: a later
@@ -633,7 +648,15 @@ if (!class_exists('MPTBM_Dependencies')) {
 				wp_send_json_error('Too many requests', 429);
 				return;
 			}
+			// Counted before the check below, which may call out to a geocoder: the limit
+			// also caps how many of those lookups one client can cause.
 			set_transient($rate_key, $writes + 1, HOUR_IN_SECONDS);
+			$near = ($bias_lat !== null && $bias_lon !== null) ? array('latitude' => $bias_lat, 'longitude' => $bias_lon) : null;
+			$check = MPTBM_Function::verify_place_coordinates($query, array('latitude' => $lat, 'longitude' => $lng), $near);
+			if (empty($check['verified'])) {
+				wp_send_json_error('Not verified');
+				return;
+			}
 			// Long-lived: a landmark's coordinates don't change, so once one
 			// visitor's browser has paid for the lookup there's no reason to
 			// make anyone pay for it again for months.
