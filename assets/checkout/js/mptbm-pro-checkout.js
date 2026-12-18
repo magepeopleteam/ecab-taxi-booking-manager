@@ -163,38 +163,42 @@
 		}
 		else if(action === 'edit')
 		{
-			let html = "";
-			if ( typeof field.attributes.options === 'object' && !Array.isArray(field.attributes.options) && field.attributes.options !== null ) 
-			{
-				html += ('<table>'+
-							'<tbody class="ui-sortable">');
-				for (const [key, value] of Object.entries(field.attributes.options)) 
-				{
-					html += ('<tr>'+
-								'<td>'+
-									'<div class="option-row">'+
-										'<div class="input-cell">'+
-											'<input type="text" name="option_value[]" placeholder="Option Value" value="'+ key +'">' +
-										'</div>'+
-										'<div class="input-cell">'+
-											'<input type="text" name="option_text[]" placeholder="Option Text" value="'+ value +'">' +
-										'</div>'+
-										'<div class="action-cell">'+
-											'<a class="action-plus" href="javascript:void(0)" onclick="thwcfdAddNewOptionRow(this)" title="Add option"><i class="dashicons dashicons-plus-alt2"></i></a>'+
-											'<a class="action-minus" href="javascript:void(0)" onclick="thwcfdRemoveOptionRow(this)" title="Remove option"><i class="dashicons dashicons-minus"></i></a>'+
-											'<a class="action-move sort ui-sortable-handle" href="javascript:void(0)" title="Move option"><i class="dashicons dashicons-move"></i></a>'+
-										'</div>'+
-									'</div>'+
-								'</td>'+
-							'</tr>');
-				}
-
-				html += ('</tbody>'+
-					'</table>');
+			// Options whose values are 0, 1, 2 ... in order are stored as a list, so they reach here
+			// as an Array. Skipping those showed no rows, and saving the field then wiped its options.
+			var options = field.attributes.options;
+			var entries = ( options !== null && typeof options === 'object' ) ? Object.entries(options) : [];
+			if ( ! entries.length ) {
+				entries = [ [ '', '' ] ];
 			}
+			var $tbody = $('<tbody class="ui-sortable"></tbody>');
+			$.each(entries, function(index, entry) {
+				var $row = $(
+					'<tr>'+
+						'<td>'+
+							'<div class="option-row">'+
+								'<div class="input-cell">'+
+									'<input type="text" name="option_value[]" placeholder="Option Value">'+
+								'</div>'+
+								'<div class="input-cell">'+
+									'<input type="text" name="option_text[]" placeholder="Option Text">'+
+								'</div>'+
+								'<div class="action-cell">'+
+									'<a class="action-plus" href="javascript:void(0)" onclick="thwcfdAddNewOptionRow(this)" title="Add option"><i class="dashicons dashicons-plus-alt2"></i></a>'+
+									'<a class="action-minus" href="javascript:void(0)" onclick="thwcfdRemoveOptionRow(this)" title="Remove option"><i class="dashicons dashicons-minus"></i></a>'+
+									'<a class="action-move sort ui-sortable-handle" href="javascript:void(0)" title="Move option"><i class="dashicons dashicons-move"></i></a>'+
+								'</div>'+
+							'</div>'+
+						'</td>'+
+					'</tr>'
+				);
+				// .val() keeps quotes and markup in a value as plain text.
+				$row.find('input[name="option_value[]"]').val(String(entry[0]));
+				$row.find('input[name="option_text[]"]').val(entry[1] === null || entry[1] === undefined ? '' : String(entry[1]));
+				$tbody.append($row);
+			});
 
 			$('.mpStyles .checkout .custom-var-attr-section').empty();
-			$('.mpStyles .checkout .custom-var-attr-section').html(html);
+			$('.mpStyles .checkout .custom-var-attr-section').append($('<table></table>').append($tbody));
 
 		}
 

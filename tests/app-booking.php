@@ -160,6 +160,10 @@ try {
 	$check(count($us) > 40 && in_array('NY', array_column($us, 'value'), true), 'the states of a country come as a list');
 	$check(array() === $call('GET', '/checkout/states', array(), '', array('country' => 'ZZ'))->get_data(), 'an unknown country has no states');
 	$check(array() === $call('GET', '/checkout/states', array(), '', array('country' => 'USA'))->get_data(), 'a malformed country code has no states');
+	// WooCommerce keeps no list for GB and answers false: the field is free text, not one blank state.
+	$check(false === WC()->countries->get_states('GB'), 'WooCommerce keeps no state list for GB (precondition)');
+	$check(array() === $call('GET', '/checkout/states', array(), '', array('country' => 'GB'))->get_data(), 'a country WooCommerce keeps no states for has none, not one blank state');
+	$check(array() === MPTBM_App_Booking::states('GB'), 'the admin New Booking screen gets no states for GB, so County stays free text');
 
 	// --- A quote to book from -------------------------------------------------------------------------
 	$when = gmdate('Y-m-d', time() + 3 * DAY_IN_SECONDS);

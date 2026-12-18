@@ -165,8 +165,14 @@ if (!class_exists('MPTBM_App_Booking')) {
 			if (2 !== strlen($country) || !isset(WC()->countries->get_allowed_countries()[$country])) {
 				return array();
 			}
+			// get_states() answers false for a country it keeps no list for (GB, DE, ...): free text, like an empty list.
+			// Cast to an array, that false became one blank state: the admin New Booking form showed an empty dropdown.
+			$known = WC()->countries->get_states($country);
+			if (!is_array($known)) {
+				return array();
+			}
 			$states = array();
-			foreach ((array) WC()->countries->get_states($country) as $code => $name) {
+			foreach ($known as $code => $name) {
 				$states[] = array('value' => (string) $code, 'label' => wp_strip_all_tags((string) $name));
 			}
 			return $states;
