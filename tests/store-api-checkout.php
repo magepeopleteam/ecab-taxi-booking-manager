@@ -151,6 +151,9 @@ try {
 
 	add_filter('woocommerce_store_api_disable_nonce_check', $no_nonce);
 	add_filter('pre_wp_mail', $no_mail, 9999);
+	// PRO's Quote Requests, when it covers every vehicle, offers only its own request method at checkout.
+	// These checks are about paying, so book as if it were off (this run only; no setting is changed).
+	add_filter('mptbm_quote_request_applies', '__return_false', 999);
 	update_option('woocommerce_bacs_settings', array('enabled' => 'yes', 'title' => 'Direct bank transfer', 'description' => '', 'instructions' => '', 'account_details' => ''));
 	WC()->payment_gateways()->init();
 	wc_load_cart();

@@ -53,6 +53,9 @@ update_option('mptbm_map_api_settings', array_merge(is_array($saved_map) ? $save
 
 // --- Gateways: cash on delivery (offline, switched on and off) and a card gateway finished on a web page --
 $saved_cod = get_option('woocommerce_cod_settings', null);
+// PRO's Quote Requests, when it covers every vehicle, offers only its own request method at checkout.
+// These checks are about paying, so book as if it were off (this run only; no setting is changed).
+add_filter('mptbm_quote_request_applies', '__return_false', 999);
 $set_cod = static function (bool $on) use ($saved_cod): void {
 	update_option('woocommerce_cod_settings', array_merge(is_array($saved_cod) ? $saved_cod : array(), array('enabled' => $on ? 'yes' : 'no', 'enable_for_methods' => array(), 'enable_for_virtual' => 'yes')));
 	WC()->payment_gateways()->init(); // gateways read their settings when constructed
