@@ -57,6 +57,9 @@ update_option('mptbm_map_api_settings', array_merge(is_array($saved_map) ? $save
 // --- Payment methods: Cash on delivery (offline) and a card gateway that finishes on a web page --------
 $saved_cod = get_option('woocommerce_cod_settings', null);
 update_option('woocommerce_cod_settings', array_merge(is_array($saved_cod) ? $saved_cod : array(), array('enabled' => 'yes', 'enable_for_methods' => array())));
+// PRO's Quote Requests, when it covers every vehicle, offers only its own request method at checkout.
+// These checks are about paying, so book as if it were off (this run only; no setting is changed).
+add_filter('mptbm_quote_request_applies', '__return_false', 999);
 if (!class_exists('MPTBM_Test_Card_Gateway')) {
 	class MPTBM_Test_Card_Gateway extends WC_Payment_Gateway {
 		public function __construct() {
