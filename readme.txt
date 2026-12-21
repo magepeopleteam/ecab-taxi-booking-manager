@@ -219,6 +219,19 @@ Appneck SDK **does not gather any data by default.** The SDK only starts gatheri
 Learn more about how [Appneck collects and uses this data](https://appneck.com/privacy-policy/).
 
 == Changelog ==
+= 2.2.16 - 2026-12-21 =
+* Security: Improved security hardening.
+* New: Itemise airport surcharge in booking summary and double on return trips.
+* Improvement: Mptbm: close the two other data-* sinks left in mp script.js.
+* Improvement: Mptbm: publish Manual Routes vehicles; apply manual routes on the map form.
+* Improvement: Mptbm: never mark a Store API booking paid without a charge.
+* Improvement: Mptbm: staff permission areas instead of hard-coded manage options.
+* Improvement: Mptbm: price a return trip with the reverse route's own fare.
+* Improvement: Render stoppage descriptions from a template, not data-description.
+* Improvement: Mptbm: County stays free text and Select fields keep their options.
+* Improvement: Mptbm: store only verified results in the Google geocode cache.
+* Fix: Start 24h pickup time schedule at 00:00 instead of 00:50.
+
 = 2.2.15 - 2026-12-10 =
 * Security: Fix a stored DOM cross-site-scripting issue where a data-href value in contributor-authored post content could run script when clicked. Clickable data-href elements now only navigate to http(s) URLs. Two related attributes read by the shared UI script (the input text mirror and data-collapse-close-inside) are now handled as plain text and selectors only. Thanks to Trash for the responsible disclosure.
 * Fix: Vehicles, for example with the Manual Routes pricing model, could not be published when the edit screen opened in the block editor. The Transportation screen now always uses the classic editor it is built for.
