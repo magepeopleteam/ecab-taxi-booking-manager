@@ -80,10 +80,29 @@ function pageScrollTo(target) {
 	}, 1000);
 }
 //====================================================Load Date picker==============//
+// Flatpickr merges every data-* attribute of the element into its options and writes
+// the prevArrow / nextArrow options into the calendar's innerHTML. Post content a
+// contributor writes can carry class + data-* on a kses-allowed tag, so a
+// data-prev-arrow of "<img src=x onerror=...>" on a .mpStyle .date_type div ran as
+// script on page load. Every calendar the plugin builds (here, the booking form's
+// date_picker_js() and the PRO driver panel) goes through this helper: it drops the two
+// HTML-capable attributes and pins the arrows to Flatpickr's own markup (explicit
+// options win over data-*), so element data can never reach innerHTML.
+var mp_flatpickr_prev_arrow = "<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M5.207 8.471l7.146 7.147-0.707 0.707-7.853-7.854 7.854-7.853 0.707 0.707-7.147 7.146z' /></svg>";
+var mp_flatpickr_next_arrow = "<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M13.207 8.472l-7.854 7.854-0.707-0.707 7.146-7.146-7.146-7.148 0.707-0.707 7.854 7.854z' /></svg>";
+function mp_flatpickr_safe_options(element, options) {
+	element.removeAttribute('data-prev-arrow');
+	element.removeAttribute('data-next-arrow');
+	options.prevArrow = mp_flatpickr_prev_arrow;
+	options.nextArrow = mp_flatpickr_next_arrow;
+	return options;
+}
+// The plugin renders its date fields only as <input> elements, which kses never lets
+// a contributor write, so only inputs are turned into date pickers.
 function mp_load_date_picker(parent = jQuery('.mpStyle')) {
-	parent.find(".date_type").each(function () {
+	parent.find("input.date_type").each(function () {
 		if (this._flatpickr) return;
-		jQuery(this).flatpickr({
+		jQuery(this).flatpickr(mp_flatpickr_safe_options(this, {
 			dateFormat: mp_date_format,
 			appendTo: document.body,
 			clickOpens: true,
@@ -99,11 +118,11 @@ function mp_load_date_picker(parent = jQuery('.mpStyle')) {
 					jQuery(instance.element).closest('label').find('input[type="hidden"]').val(isoDate).trigger('change');
 				}
 			}
-		});
+		}));
 	});
-	parent.find(".date_type_without_year").each(function () {
+	parent.find("input.date_type_without_year").each(function () {
 		if (this._flatpickr) return;
-		jQuery(this).flatpickr({
+		jQuery(this).flatpickr(mp_flatpickr_safe_options(this, {
 			dateFormat: mp_date_format_without_year,
 			appendTo: document.body,
 			clickOpens: true,
@@ -118,7 +137,7 @@ function mp_load_date_picker(parent = jQuery('.mpStyle')) {
 					jQuery(instance.element).closest('label').find('input[type="hidden"]').val(isoDate).trigger('change');
 				}
 			}
-		});
+		}));
 	});
 }
 //========================================================Alert==============//
