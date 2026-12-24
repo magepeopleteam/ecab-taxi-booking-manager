@@ -37,8 +37,10 @@
 			public function global_enqueue() {
 				wp_enqueue_script('jquery');
 				wp_enqueue_script('jquery-ui-core');
-				wp_enqueue_style('flatpickr', 'https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css', array(), '4.6.13');
-				wp_enqueue_script('flatpickr', 'https://cdn.jsdelivr.net/npm/flatpickr', array(), '4.6.13', true);
+				// Flatpickr 4.6.13 ships with the plugin (assets/flatpickr, MIT). The unpinned
+				// CDN URL ran whatever release was newest there, with no integrity check.
+				wp_enqueue_style('flatpickr', MP_GLOBAL_PLUGIN_URL . '/assets/flatpickr/flatpickr.min.css', array(), '4.6.13');
+				wp_enqueue_script('flatpickr', MP_GLOBAL_PLUGIN_URL . '/assets/flatpickr/flatpickr.min.js', array(), '4.6.13', true);
 				wp_enqueue_style('mp_font_awesome', '//cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css', array(), '5.15.4');
 				wp_enqueue_style('mp_select_2', MP_GLOBAL_PLUGIN_URL . '/assets/select_2/select2.min.css', array(), '4.0.13');
 				wp_enqueue_script('mp_select_2', MP_GLOBAL_PLUGIN_URL . '/assets/select_2/select2.min.js', array(), '4.0.13');

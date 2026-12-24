@@ -136,11 +136,15 @@
 								return;
 							}
 							var availableDates = [<?php echo implode(',', $enable_dates); ?>];
-							jQuery("<?php echo esc_attr($selector); ?>").each(function () {
+							// Only the plugin's own <input> (an id selector would also match a
+							// look-alike element in post content); the options go through
+							// mp_flatpickr_safe_options() in mp_script.js so no data-* reaches
+							// Flatpickr's innerHTML.
+							jQuery("<?php echo esc_attr($selector); ?>").filter('input').each(function () {
 								if (this._flatpickr) {
 									this._flatpickr.destroy();
 								}
-								this._flatpickr = flatpickr(this, {
+								var fpOptions = {
 									dateFormat: "<?php echo esc_js($fp_format); ?>",
 									minDate: <?php echo $js_date($start_date); ?>,
 									maxDate: <?php echo $js_date($end_date); ?>,
@@ -173,7 +177,8 @@
 									onReady: function (selectedDates, dateStr, instance) {
 										mptbm_sync_hidden_date(selectedDates, dateStr, instance, true);
 									}
-								});
+								};
+								this._flatpickr = flatpickr(this, typeof mp_flatpickr_safe_options === 'function' ? mp_flatpickr_safe_options(this, fpOptions) : fpOptions);
 								function mptbm_sync_hidden_date(selectedDates, dateStr, instance, isInitialSync) {
 									if (selectedDates.length > 0) {
 										var y = selectedDates[0].getFullYear();
